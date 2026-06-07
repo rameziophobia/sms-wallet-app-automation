@@ -150,4 +150,30 @@ describe("Worker webhook", () => {
       categoryId: "00000000-0000-4000-8000-900000000011",
     });
   });
+
+  it("allows unsigned local webhooks when signature verification is disabled", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ records: [{ id: "wallet-record-id" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await handleRequest(
+      new Request("https://worker.test/sms-webhook", {
+        method: "POST",
+        body: webhookPayload(hsbcSecondCupSms),
+      }),
+      {
+        WALLET_API_BASE: "https://wallet.test",
+        WALLET_API_TOKEN: "token",
+        SMS_GATE_SIGNING_KEY: "local-secret",
+        REQUIRE_SMS_GATE_SIGNATURE: "false",
+      } satisfies Env,
+    );
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });

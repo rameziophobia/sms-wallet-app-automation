@@ -58,6 +58,8 @@ export async function verifySmsGateSignature(
   const timestamp = request.headers.get("x-timestamp");
   const signature = request.headers.get("x-signature");
   if (!timestamp || !signature) {
+    if (!requireSignature) return;
+
     throw new HttpError(
       401,
       "signature_missing",
