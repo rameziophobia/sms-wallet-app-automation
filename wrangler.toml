@@ -4,9 +4,9 @@ compatibility_date = "2026-06-07"
 
 [vars]
 WALLET_API_BASE = "https://rest.budgetbakers.com/wallet"
-REQUIRE_SMS_GATE_SIGNATURE = "false"
+REQUIRE_SMS_GATE_SIGNATURE = "true"
 IDEMPOTENCY_TTL_SECONDS = "604800"
 
 [[kv_namespaces]]
 binding = "IDEMPOTENCY"
-id = "replace_with_cloudflare_kv_namespace_id"
+id = "00000000000000000000000000000000"
