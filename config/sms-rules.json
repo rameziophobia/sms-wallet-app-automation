@@ -279,6 +279,43 @@
       }
     },
     {
+      "id": "hsbc-account-outward-transfer",
+      "enabled": true,
+      "priority": 135,
+      "description": "HSBC account debited by IPN outward transfer.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": ["Your HSBC Account", "was debited with IPN outward transfer"]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "transfer",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "Your HSBC Account \\*+(?<cardLast4>\\d{4}) was debited with .*? for (?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?) on (?<day>\\d{2})-(?<month>\\d{2})-(?<year>\\d{4}).*? to (?<counterParty>.+?) with reference",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "day": "day",
+          "month": "month",
+          "year": "year",
+          "counterParty": "counterParty"
+        },
+        "defaults": {
+          "merchant": "IPN outward transfer"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed in June 2026 HSBC account 6666 outward transfer messages.",
+        "matchedRecords": 3,
+        "confidence": "high"
+      }
+    },
+    {
       "id": "nbe-credit-card-purchase",
       "enabled": true,
       "priority": 200,

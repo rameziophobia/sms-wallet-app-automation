@@ -94,6 +94,35 @@ describe("rule-driven SMS parsing", () => {
     expect(categorized.category?.name).toBe("Coffee");
   });
 
+  it("parses HSBC outward account transfers", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "Your HSBC Account ********6666 was debited with IPN outward transfer for EGP 245.50 on 06-06-2026 22:29 to EXAMPLE RECIPIENT with reference 0fc4e5cc. For further details, please contact HSBC call centre",
+      receivedAt: "2026-06-06T19:32:45.249Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const record = buildWalletRecord(categorizeTransaction(sms, routed));
+
+    expect(parsed).toMatchObject({
+      amount: 245.5,
+      currency: "EGP",
+      cardLast4: "6666",
+      counterParty: "EXAMPLE RECIPIENT",
+      direction: "expense",
+      paymentType: "transfer",
+      parseRuleId: "hsbc-account-outward-transfer",
+    });
+    expect(routed.account.name).toBe("HSBC");
+    expect(record).toMatchObject({
+      accountId: "00000000-0000-4000-8000-900000000002",
+      amount: "-245.50",
+      paymentType: "transfer",
+    });
+  });
+
   it("skips OTP/security messages", () => {
     expect(() =>
       parseSms({
