@@ -1,0 +1,791 @@
+{
+  "$schema": "./sms-rules.schema.json",
+  "version": 1,
+  "metadata": {
+    "createdAt": "2026-06-07T00:00:00.000Z",
+    "sources": [
+      "data/wallet/accounts.json",
+      "data/wallet/categories.json",
+      "data/wallet/labels.json",
+      "data/temp/wallet-records/*.json",
+      "data/temp/sms-20260607161751.xml"
+    ],
+    "notes": [
+      "This is the app's custom rules schema, not the SMS Gate webhook schema.",
+      "Account routing and merchant categorization were seeded from SMS backup patterns correlated with six months of synced Wallet records.",
+      "Rules are evaluated by ascending priority; first account route match wins, while categorization should use the first enabled matching merchant rule."
+    ]
+  },
+  "references": {
+    "accounts": {
+      "credit": {
+        "id": "00000000-0000-4000-8000-900000000001",
+        "name": "Example Credit Card"
+      },
+      "hsbc": {
+        "id": "00000000-0000-4000-8000-900000000002",
+        "name": "Example Checking"
+      },
+      "hsbcCashBack": {
+        "id": "00000000-0000-4000-8000-900000000003",
+        "name": "Example Rewards Card"
+      },
+      "hsbcCredit": {
+        "id": "00000000-0000-4000-8000-900000000004",
+        "name": "Example Primary Credit Card"
+      },
+      "hsbcUsd": {
+        "id": "00000000-0000-4000-8000-900000000005",
+        "name": "Example USD Card"
+      },
+      "savings": {
+        "id": "00000000-0000-4000-8000-900000000006",
+        "name": "Example Savings"
+      }
+    },
+    "categories": {
+      "books": {
+        "id": "00000000-0000-4000-8000-900000000007",
+        "name": "Books"
+      },
+      "booksAudioSubscription": {
+        "id": "00000000-0000-4000-8000-900000000008",
+        "name": "Books, audio, subscription"
+      },
+      "bouldering": {
+        "id": "00000000-0000-4000-8000-900000000009",
+        "name": "Bouldering"
+      },
+      "charity": {
+        "id": "00000000-0000-4000-8000-900000000010",
+        "name": "Charity"
+      },
+      "coffee": {
+        "id": "00000000-0000-4000-8000-900000000011",
+        "name": "Coffee"
+      },
+      "creditCashBack": {
+        "id": "00000000-0000-4000-8000-900000000012",
+        "name": "Credit cash back"
+      },
+      "eatOut": {
+        "id": "00000000-0000-4000-8000-900000000014",
+        "name": "Eat out"
+      },
+      "fuel": {
+        "id": "00000000-0000-4000-8000-900000000015",
+        "name": "Fuel"
+      },
+      "generalGroceries": {
+        "id": "00000000-0000-4000-8000-900000000016",
+        "name": "General groceries"
+      },
+      "giftsJoy": {
+        "id": "00000000-0000-4000-8000-900000000017",
+        "name": "Gifts & joy"
+      },
+      "internet": {
+        "id": "00000000-0000-4000-8000-900000000018",
+        "name": "Internet"
+      },
+      "parking": {
+        "id": "00000000-0000-4000-8000-900000000019",
+        "name": "Parkingg"
+      }
+    },
+    "labels": {
+      "mi": {
+        "id": "00000000-0000-4000-8000-900000000021",
+        "name": "Personal"
+      },
+      "us": {
+        "id": "00000000-0000-4000-8000-900000000022",
+        "name": "Shared"
+      }
+    }
+  },
+  "ignoreRules": [
+    {
+      "id": "ignore-otp-and-passcodes",
+      "enabled": true,
+      "priority": 10,
+      "match": {
+        "senderIn": ["BanK-AlAhly", "HSBC"],
+        "bodyRegex": "(OTP|passcode|كود|كود مرور|كود التفعيل)"
+      },
+      "reason": "Security and login messages are not Wallet transactions."
+    },
+    {
+      "id": "ignore-hsbc-statements",
+      "enabled": true,
+      "priority": 20,
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": ["Statement Date", "Total Amt Due"]
+      },
+      "reason": "Statement summaries are not individual transactions."
+    },
+    {
+      "id": "ignore-bank-awareness",
+      "enabled": true,
+      "priority": 30,
+      "match": {
+        "senderIn": ["BanK-AlAhly", "HSBC"],
+        "bodyRegex": "(توعية|الاحتيال|benefits|airport lounges|T&Cs apply)"
+      },
+      "reason": "Marketing and awareness messages are not Wallet transactions."
+    }
+  ],
+  "parseRules": [
+    {
+      "id": "hsbc-egp-credit-card-purchase",
+      "enabled": true,
+      "priority": 100,
+      "description": "HSBC EGP credit-card purchase: merchant appears after 'at'.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": ["Credit Card ending", "has been used for"]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "credit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "(?:From HSBC:\\s*)?Your Credit Card ending with \\*\\*\\*\\s*(?<cardLast4>\\d{4}) has been used for (?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?) on (?<day>\\d{2})\\/(?<month>\\d{2})\\/(?<year>\\d{4}) at (?<merchant>.*?)(?:\\. Your available|$)",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "day": "day",
+          "month": "month",
+          "year": "year"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed in recent HSBC SMS backup messages.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-usd-card-purchase",
+      "enabled": true,
+      "priority": 110,
+      "description": "HSBC USD card purchase: merchant appears before 'Purchase from'.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": ["Purchase from", "Your available balance"]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "credit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "From HSBC: (?<dateToken>\\d{2}[A-Z]{3}\\d{2})\\s+(?<merchant>.+?)\\s+Purchase from (?<cardLast4>\\d{4})-[\\d*\\-]+\\s+(?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)-",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "dateToken": "dateToken"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed in HSBC USD purchase messages for online merchants.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-cashback-credit",
+      "enabled": true,
+      "priority": 120,
+      "description": "HSBC cashback credited to a card.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": ["Cashback", "credited to your card"]
+      },
+      "transaction": {
+        "direction": "income",
+        "paymentType": "credit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "Cashback of EGP\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?) credited to your card ending with \\*\\*\\*\\s*(?<cardLast4>\\d{4})",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "cardLast4": "cardLast4"
+        },
+        "defaults": {
+          "currency": "EGP",
+          "merchant": "HSBC Cashback"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed in HSBC cashback messages for card ending 5555.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "nbe-credit-card-purchase",
+      "enabled": true,
+      "priority": 200,
+      "description": "BanK-AlAhly Arabic credit-card purchase.",
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": ["تم خصم", "بطاقة الائتمان", "عند"]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "credit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "تم خصم\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)\\s+من\\s+(?:بطاقة الائتمان|بطاقة الخصم المباشر|البطاقه المنتهية برقم)\\s*(?:رقم)?\\s*(?<cardLast4>\\d{4})\\s+عند\\s+(?<merchant>.+?)\\s+يوم\\s+(?<day>\\d{2})[\\/-](?<month>\\d{2})",
+        "flags": "u",
+        "groups": {
+          "amount": "amount",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "day": "day",
+          "month": "month"
+        },
+        "defaults": {
+          "currency": "EGP"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed in BanK-AlAhly Arabic credit-card purchase messages.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "nbe-debit-card-purchase",
+      "enabled": true,
+      "priority": 205,
+      "description": "BanK-AlAhly Arabic debit-card purchase.",
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyRegex": "(بطاقة الخصم المباشر|البطاقه المنتهية برقم)",
+        "bodyIncludes": ["تم خصم", "عند"]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "debit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "تم خصم\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)\\s+من\\s+(?:بطاقة الخصم المباشر|البطاقه المنتهية برقم)\\s*(?:رقم)?\\s*(?<cardLast4>\\d{4})\\s+عند\\s+(?<merchant>.+?)\\s+يوم\\s+(?<day>\\d{2})[\\/-](?<month>\\d{2})",
+        "flags": "u",
+        "groups": {
+          "amount": "amount",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "day": "day",
+          "month": "month"
+        },
+        "defaults": {
+          "currency": "EGP"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed in BanK-AlAhly Arabic debit-card purchase messages.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "nbe-instant-transfer-out",
+      "enabled": true,
+      "priority": 210,
+      "description": "BanK-AlAhly instant transfer sent from account number.",
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": ["تم تنفيذ تحويل لحظي", "من حسابكم رقم"]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "transfer",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "تم تنفيذ تحويل لحظي من حسابكم رقم\\s*(?<cardLast4>\\d{4})\\s+بمبلغ\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*جم\\s+إلى\\s+(?<counterParty>.+?)\\s+رقم مرجعي",
+        "flags": "u",
+        "groups": {
+          "amount": "amount",
+          "cardLast4": "cardLast4",
+          "counterParty": "counterParty"
+        },
+        "defaults": {
+          "currency": "EGP",
+          "merchant": "Instant transfer"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed for BanK-AlAhly account number 3333 transfer-out messages.",
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "nbe-instant-transfer-in",
+      "enabled": true,
+      "priority": 220,
+      "description": "BanK-AlAhly instant transfer received into account number.",
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": ["تم إضافة تحويل لحظي", "لحسابكم رقم"]
+      },
+      "transaction": {
+        "direction": "income",
+        "paymentType": "transfer",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "تم إضافة تحويل لحظي لحسابكم رقم\\s*(?<cardLast4>\\d{4})\\s+بمبلغ\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*جم\\s+من\\s+(?<counterParty>.+?)\\s+رقم مرجعي",
+        "flags": "u",
+        "groups": {
+          "amount": "amount",
+          "cardLast4": "cardLast4",
+          "counterParty": "counterParty"
+        },
+        "defaults": {
+          "currency": "EGP",
+          "merchant": "Instant transfer"
+        }
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "Observed for BanK-AlAhly account number 3333 transfer-in messages.",
+        "confidence": "medium"
+      }
+    }
+  ],
+  "accountRoutes": [
+    {
+      "id": "nbe-credit-card-to-credit",
+      "enabled": true,
+      "priority": 100,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": ["بطاقة الائتمان"],
+        "cardLast4In": ["1111", "2222"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000001",
+        "name": "Example Credit Card"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Recent matched records mostly routed BanK-AlAhly card 1111 to Credit; 2222 appears as the same NBE credit-card message family.",
+        "matchedRecords": 7,
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "nbe-debit-card-to-savings",
+      "enabled": true,
+      "priority": 110,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyRegex": "(بطاقة الخصم المباشر|البطاقه المنتهية برقم)",
+        "cardLast4In": ["3333", "4444"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000006",
+        "name": "Example Savings"
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "User confirmed BanK-AlAhly messages map to Savings and Credit; these endings occur in debit-card style messages.",
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "nbe-account-3333-to-savings",
+      "enabled": true,
+      "priority": 120,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": ["حسابكم رقم 3333"],
+        "cardLast4In": ["3333"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000006",
+        "name": "Example Savings"
+      },
+      "source": {
+        "kind": "sms-backup",
+        "details": "NBE instant transfer messages use account number 3333; route to Savings by user instruction.",
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "hsbc-cashback-card-to-cash-back",
+      "enabled": true,
+      "priority": 200,
+      "match": {
+        "senderEquals": "HSBC",
+        "cardLast4In": ["5555"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000003",
+        "name": "Example Rewards Card"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Card 5555 matched HSBC Cash back records.",
+        "matchedRecords": 7,
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-usd-card-to-usd",
+      "enabled": true,
+      "priority": 210,
+      "match": {
+        "senderEquals": "HSBC",
+        "currencyCodes": ["USD"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000005",
+        "name": "Example USD Card"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "HSBC USD purchase format correlated to HSBC USD records; route by currency before EGP credit card fallback.",
+        "matchedRecords": 1,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "hsbc-credit-card-to-hsbc-credit",
+      "enabled": true,
+      "priority": 220,
+      "match": {
+        "senderEquals": "HSBC",
+        "cardLast4In": ["7777"],
+        "currencyCodes": ["EGP"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000004",
+        "name": "Example Primary Credit Card"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Card 7777 matched HSBC credit records.",
+        "matchedRecords": 27,
+        "confidence": "high"
+      }
+    }
+  ],
+  "categorizationRules": [
+    {
+      "id": "merchant-second-cup-to-coffee",
+      "enabled": true,
+      "priority": 100,
+      "match": {
+        "merchantContains": ["EXAMPLE COFFEE"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000011",
+          "name": "Coffee"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched EXAMPLE COFFEE to Coffee in recent records.",
+        "matchedRecords": 8,
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-cafes-to-coffee",
+      "enabled": true,
+      "priority": 110,
+      "match": {
+        "merchantContains": ["DEMO CAFE", "CARIBOU CAFE", "929 NINE TWO NINE"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000011",
+          "name": "Coffee"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Seeded from one matched record per merchant.",
+        "matchedRecords": 3,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-eat-out",
+      "enabled": true,
+      "priority": 200,
+      "match": {
+        "merchantContains": [
+          "EXAMPLE TAKEOUT",
+          "MCDONALDS",
+          "CHICKIN WORX",
+          "GEIDEA*KUFTA REST",
+          "BAZOOKA"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000014",
+          "name": "Eat out"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched food merchants to Eat out; labels varied, defaulting to Mi for now.",
+        "matchedRecords": 6,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-groceries",
+      "enabled": true,
+      "priority": 300,
+      "match": {
+        "merchantContains": [
+          "BREADFAST",
+          "EL BARAKA",
+          "MODERN MARKET",
+          "AMANALNADABLAST",
+          "FAWRYPF*OZONE"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000016",
+          "name": "General groceries"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000022",
+            "name": "Shared"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched grocery-like merchants to General groceries.",
+        "matchedRecords": 9,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-internet",
+      "enabled": true,
+      "priority": 400,
+      "match": {
+        "merchantContains": ["VODAFONE TOP UP APP", "ORANGE - HOME INTERNET", "MY FAWRY"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000018",
+          "name": "Internet"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched utility/top-up merchants to Internet.",
+        "matchedRecords": 5,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-fuel",
+      "enabled": true,
+      "priority": 500,
+      "match": {
+        "merchantContains": ["ENI GASTEC", "OLA ENERGY"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000015",
+          "name": "Fuel"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched fuel merchants to Fuel.",
+        "matchedRecords": 2,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-books-and-audio",
+      "enabled": true,
+      "priority": 600,
+      "match": {
+        "merchantContains": ["AUDIBLE", "AMAZON"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000008",
+          "name": "Books, audio, subscription"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000022",
+            "name": "Shared"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched Amazon/Audible examples to book-related categories; defaulting to the broader Books, audio, subscription category.",
+        "matchedRecords": 2,
+        "confidence": "low"
+      }
+    },
+    {
+      "id": "merchant-bouldering",
+      "enabled": true,
+      "priority": 700,
+      "match": {
+        "merchantContains": ["EXAMPLE PAYMENTASCENT SP"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000009",
+          "name": "Bouldering"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched EXAMPLE PAYMENTASCENT SP to Bouldering.",
+        "matchedRecords": 1,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-charity",
+      "enabled": true,
+      "priority": 800,
+      "match": {
+        "merchantContains": ["MYF IN EGYPT"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000010",
+          "name": "Charity"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched MYF IN EGYPT to Charity.",
+        "matchedRecords": 1,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-parking",
+      "enabled": true,
+      "priority": 900,
+      "match": {
+        "merchantContains": ["EXAMPLE PAYMENT-*TWO R", "EXAMPLE PARKING"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000019",
+          "name": "Parkingg"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Matched traffic/parking-like merchants to Parkingg.",
+        "matchedRecords": 1,
+        "confidence": "low"
+      }
+    },
+    {
+      "id": "merchant-hsbc-cashback",
+      "enabled": true,
+      "priority": 1000,
+      "match": {
+        "merchantContains": ["HSBC CASHBACK"],
+        "directionIn": ["income"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000012",
+          "name": "Credit cash back"
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000021",
+            "name": "Personal"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Cashback records exist in HSBC Cash back account.",
+        "matchedRecords": 5,
+        "confidence": "high"
+      }
+    }
+  ]
+}

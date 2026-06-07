@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wallet-automation.local/sms-rules.schema.json",
+  "title": "Wallet Automation SMS Rules",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "version",
+    "metadata",
+    "references",
+    "ignoreRules",
+    "parseRules",
+    "accountRoutes",
+    "categorizationRules"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["createdAt", "sources", "notes"],
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "references": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accounts", "categories", "labels"],
+      "properties": {
+        "accounts": {
+          "$ref": "#/$defs/namedUuidMap"
+        },
+        "categories": {
+          "$ref": "#/$defs/namedUuidMap"
+        },
+        "labels": {
+          "$ref": "#/$defs/namedUuidMap"
+        }
+      }
+    },
+    "ignoreRules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ignoreRule"
+      }
+    },
+    "parseRules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/parseRule"
+      }
+    },
+    "accountRoutes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/accountRoute"
+      }
+    },
+    "categorizationRules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/categorizationRule"
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "namedUuid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "namedUuidMap": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/namedUuid"
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "senderEquals": {
+          "type": "string"
+        },
+        "senderIn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bodyIncludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bodyExcludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bodyRegex": {
+          "type": "string"
+        },
+        "merchantContains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "merchantRegex": {
+          "type": "string"
+        },
+        "cardLast4In": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d{4}$"
+          }
+        },
+        "currencyCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        },
+        "directionIn": {
+          "type": "array",
+          "items": {
+            "enum": ["expense", "income"]
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["manual", "sms-backup", "wallet-record-correlation"]
+        },
+        "details": {
+          "type": "string"
+        },
+        "matchedRecords": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confidence": {
+          "enum": ["high", "medium", "low"]
+        }
+      }
+    },
+    "ignoreRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "enabled", "priority", "match", "reason"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "match": {
+          "$ref": "#/$defs/match"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "parseRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "enabled",
+        "priority",
+        "description",
+        "match",
+        "transaction",
+        "extract"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/match"
+        },
+        "transaction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["direction", "paymentType"],
+          "properties": {
+            "direction": {
+              "enum": ["expense", "income"]
+            },
+            "paymentType": {
+              "enum": [
+                "cash",
+                "debit_card",
+                "credit_card",
+                "transfer",
+                "voucher",
+                "mobile_payment",
+                "web_payment"
+              ]
+            },
+            "recordState": {
+              "enum": ["cleared", "reconciled", "uncleared"]
+            }
+          }
+        },
+        "extract": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["regex", "groups"],
+          "properties": {
+            "regex": {
+              "type": "string"
+            },
+            "flags": {
+              "type": "string"
+            },
+            "groups": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "cardLast4": {
+                  "type": "string"
+                },
+                "merchant": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string"
+                },
+                "month": {
+                  "type": "string"
+                },
+                "year": {
+                  "type": "string"
+                },
+                "dateToken": {
+                  "type": "string"
+                },
+                "counterParty": {
+                  "type": "string"
+                }
+              }
+            },
+            "defaults": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "accountRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "enabled", "priority", "match", "account", "source"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "match": {
+          "$ref": "#/$defs/match"
+        },
+        "account": {
+          "$ref": "#/$defs/namedUuid"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "categorizationRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "enabled", "priority", "match", "assign", "source"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "match": {
+          "$ref": "#/$defs/match"
+        },
+        "assign": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["category"],
+          "properties": {
+            "category": {
+              "$ref": "#/$defs/namedUuid"
+            },
+            "labels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/namedUuid"
+              }
+            }
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    }
+  }
+}
