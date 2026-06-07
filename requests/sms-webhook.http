@@ -1,0 +1,47 @@
+@baseUrl = https://sms-wallet-webhook.rz-wallet-automation.workers.dev
+
+### Health check
+GET {{baseUrl}}/health
+
+### Ignored SMS: BanK-AlAhly OTP
+POST {{baseUrl}}/sms-webhook
+Content-Type: application/json
+
+{
+  "event": "sms:received",
+  "payload": {
+    "sender": "BanK-AlAhly",
+    "message": "NBE OTP:837992.\nللبطاقة المنتهية برقم:(4444)",
+    "receivedAt": "2026-06-07T12:00:00.000Z"
+  }
+}
+
+### HSBC purchase: EXAMPLE COFFEE -> HSBC credit / Coffee / Mi
+# If production requires SMS Gate HMAC, add these headers with values generated
+# over the exact raw JSON body plus timestamp:
+# X-Timestamp: 1780848000000
+# X-Signature: replace_with_hmac_sha256_hex
+POST {{baseUrl}}/sms-webhook
+Content-Type: application/json
+
+{
+  "event": "sms:received",
+  "payload": {
+    "sender": "HSBC",
+    "message": "Your Credit Card ending with *** 7777 has been used for EGP 120 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 65287.00",
+    "receivedAt": "2026-06-05T10:47:59.496Z"
+  }
+}
+
+### BanK-AlAhly credit-card purchase: DEMO CAFE -> Credit / Coffee / Mi
+POST {{baseUrl}}/sms-webhook
+Content-Type: application/json
+
+{
+  "event": "sms:received",
+  "payload": {
+    "sender": "BanK-AlAhly",
+    "message": "تم خصم 140 جم من بطاقة الائتمان رقم 1111 عند DEMO CAFE يوم 04-06 الساعة 10:49 المتاح 10000 جم للمزيد اتصل ب 19623.",
+    "receivedAt": "2026-06-04T10:49:37.520Z"
+  }
+}
