@@ -8,6 +8,10 @@ function truncate(value: string | undefined, maxLength: number): string | undefi
   return value.length > maxLength ? value.slice(0, maxLength) : value;
 }
 
+function compactJoin(parts: Array<string | undefined>, separator: string): string {
+  return parts.filter(Boolean).join(separator);
+}
+
 function formatAmount(transaction: CategorizedTransaction): string {
   const signedAmount =
     transaction.direction === "expense"
@@ -17,6 +21,26 @@ function formatAmount(transaction: CategorizedTransaction): string {
   return signedAmount.toFixed(2);
 }
 
+function buildNote(transaction: CategorizedTransaction): string | undefined {
+  return truncate(
+    compactJoin(
+      [
+        transaction.merchant ?? transaction.counterParty,
+        transaction.rawMessage,
+        compactJoin(
+          [
+            `parse ${transaction.parseRuleId}`,
+            `route ${transaction.accountRouteId}`,
+          ],
+          " | ",
+        ),
+      ],
+      " | ",
+    ),
+    255,
+  );
+}
+
 export function buildWalletRecord(
   transaction: CategorizedTransaction,
 ): WalletRecordInput {
@@ -24,17 +48,7 @@ export function buildWalletRecord(
     transaction.merchant ?? transaction.counterParty,
     255,
   );
-  const noteParts = [
-    `SMS ${transaction.sender}`,
-    transaction.cardLast4 ? `card ${transaction.cardLast4}` : undefined,
-    `parse ${transaction.parseRuleId}`,
-    `route ${transaction.accountRouteId}`,
-    transaction.categorizationRuleId
-      ? `category ${transaction.categorizationRuleId}`
-      : "category unmatched",
-    transaction.rawMessage,
-  ].filter(Boolean);
-
+  const note = buildNote(transaction);
   const record: WalletRecordInput = {
     accountId: transaction.account.id,
     amount: formatAmount(transaction),
@@ -46,7 +60,6 @@ export function buildWalletRecord(
       ? { labelIds: transaction.labels.map((label) => label.id) }
       : {}),
   };
-  const note = truncate(noteParts.join(" | "), 255);
 
   if (counterParty) record.counterParty = counterParty;
   if (note) record.note = note;

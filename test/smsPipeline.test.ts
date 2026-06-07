@@ -120,7 +120,12 @@ describe("rule-driven SMS parsing", () => {
       accountId: "00000000-0000-4000-8000-900000000002",
       amount: "-245.50",
       paymentType: "transfer",
+      labelIds: ["00000000-0000-4000-8000-900000000021"],
     });
+    expect(record.note?.length).toBeLessThanOrEqual(255);
+    expect(record.note).not.toContain("SMS HSBC");
+    expect(record.note).not.toContain("card 6666");
+    expect(record.note).not.toContain("category");
   });
 
   it("labels veggies and fruit records as Us", () => {
@@ -142,6 +147,24 @@ describe("rule-driven SMS parsing", () => {
       categoryId: "00000000-0000-4000-8000-900000000020",
       labelIds: ["00000000-0000-4000-8000-900000000022"],
     });
+  });
+
+  it("defaults matched records without explicit labels to Mi", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "Your Credit Card ending with *** 7777 has been used for EGP 570.00 on 05/06/2026 at UNMAPPED MERCHANT. Your available limit is EGP 65422.44",
+      receivedAt: "2026-06-05T20:16:34.324Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(categorized.category?.name).toBeUndefined();
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Mi"]);
+    expect(record.labelIds).toEqual(["00000000-0000-4000-8000-900000000021"]);
   });
 
   it("skips OTP/security messages", () => {
