@@ -12,7 +12,7 @@
     ],
     "notes": [
       "This is the app's custom rules schema, not the SMS Gate webhook schema.",
-      "Account routing and merchant categorization were seeded from SMS backup patterns correlated with six months of synced Wallet records.",
+      "Account routing and merchant categorization were seeded from SMS backup patterns correlated with Wallet records synced from 2024-12-07 onward.",
       "Rules are evaluated by ascending priority; first account route match wins, while categorization should use the first enabled matching merchant rule."
     ]
   },
@@ -68,6 +68,10 @@
         "id": "00000000-0000-4000-8000-900000000012",
         "name": "Credit cash back"
       },
+      "drugstore": {
+        "id": "00000000-0000-4000-8000-900000000013",
+        "name": "Drugstore"
+      },
       "eatOut": {
         "id": "00000000-0000-4000-8000-900000000014",
         "name": "Eat out"
@@ -91,6 +95,10 @@
       "parking": {
         "id": "00000000-0000-4000-8000-900000000019",
         "name": "Parkingg"
+      },
+      "veggiesFruits": {
+        "id": "00000000-0000-4000-8000-900000000020",
+        "name": "Veggies, fruits"
       }
     },
     "labels": {
@@ -230,6 +238,43 @@
       "source": {
         "kind": "sms-backup",
         "details": "Observed in HSBC cashback messages for card ending 5555.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-account-inward-transfer",
+      "enabled": true,
+      "priority": 130,
+      "description": "HSBC account credited by IPN inward transfer.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": ["Your HSBC Account", "was credited with IPN inward transfer"]
+      },
+      "transaction": {
+        "direction": "income",
+        "paymentType": "transfer",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "Your HSBC Account \\*+(?<cardLast4>\\d{4}) was credited with .*? for (?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?) on (?<day>\\d{2})-(?<month>\\d{2})-(?<year>\\d{4}).*? from (?<counterParty>.+?) with reference",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "day": "day",
+          "month": "month",
+          "year": "year",
+          "counterParty": "counterParty"
+        },
+        "defaults": {
+          "merchant": "IPN inward transfer"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Wider sync matched HSBC account 6666 inward transfers mostly to the HSBC account.",
+        "matchedRecords": 8,
         "confidence": "high"
       }
     },
@@ -385,8 +430,8 @@
       },
       "source": {
         "kind": "wallet-record-correlation",
-        "details": "Recent matched records mostly routed BanK-AlAhly card 1111 to Credit; 2222 appears as the same NBE credit-card message family.",
-        "matchedRecords": 7,
+        "details": "Wider matched records mostly routed BanK-AlAhly card 1111 to Credit; 2222 appears as the same NBE credit-card message family.",
+        "matchedRecords": 10,
         "confidence": "high"
       }
     },
@@ -424,8 +469,9 @@
       },
       "source": {
         "kind": "sms-backup",
-        "details": "NBE instant transfer messages use account number 3333; route to Savings by user instruction.",
-        "confidence": "medium"
+        "details": "NBE instant transfer messages use account number 3333; wider matched records route these to Savings.",
+        "matchedRecords": 10,
+        "confidence": "high"
       }
     },
     {
@@ -443,7 +489,27 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Card 5555 matched HSBC Cash back records.",
-        "matchedRecords": 7,
+        "matchedRecords": 21,
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-account-6666-to-hsbc",
+      "enabled": true,
+      "priority": 205,
+      "match": {
+        "senderEquals": "HSBC",
+        "cardLast4In": ["6666"],
+        "currencyCodes": ["EGP"]
+      },
+      "account": {
+        "id": "00000000-0000-4000-8000-900000000002",
+        "name": "Example Checking"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "HSBC account 6666 inward transfer messages matched the main HSBC account.",
+        "matchedRecords": 8,
         "confidence": "high"
       }
     },
@@ -482,7 +548,7 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Card 7777 matched HSBC credit records.",
-        "matchedRecords": 27,
+        "matchedRecords": 79,
         "confidence": "high"
       }
     }
@@ -519,7 +585,12 @@
       "enabled": true,
       "priority": 110,
       "match": {
-        "merchantContains": ["DEMO CAFE", "CARIBOU CAFE", "929 NINE TWO NINE"]
+        "merchantContains": [
+          "DEMO CAFE",
+          "CARIBOU CAFE",
+          "929 NINE TWO NINE",
+          "CILANTRO"
+        ]
       },
       "assign": {
         "category": {
@@ -535,8 +606,8 @@
       },
       "source": {
         "kind": "wallet-record-correlation",
-        "details": "Seeded from one matched record per merchant.",
-        "matchedRecords": 3,
+        "details": "Seeded from cafe merchant matches in the wider record sync.",
+        "matchedRecords": 5,
         "confidence": "medium"
       }
     },
@@ -550,7 +621,11 @@
           "MCDONALDS",
           "CHICKIN WORX",
           "GEIDEA*KUFTA REST",
-          "BAZOOKA"
+          "BAZOOKA",
+          "KASHIER*DONYA GAMBRY",
+          "KFC",
+          "BBQ PRO",
+          "EL RAHMANY"
         ]
       },
       "assign": {
@@ -568,7 +643,7 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Matched food merchants to Eat out; labels varied, defaulting to Mi for now.",
-        "matchedRecords": 6,
+        "matchedRecords": 10,
         "confidence": "medium"
       }
     },
@@ -582,7 +657,10 @@
           "EL BARAKA",
           "MODERN MARKET",
           "AMANALNADABLAST",
-          "FAWRYPF*OZONE"
+          "FAWRYPF*OZONE",
+          "NEGMET HELIOPOLIS",
+          "ASWAK FATHALLA",
+          "GEIDEA*EL MAHLAWY"
         ]
       },
       "assign": {
@@ -600,7 +678,53 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Matched grocery-like merchants to General groceries.",
-        "matchedRecords": 9,
+        "matchedRecords": 21,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-veggies-fruits",
+      "enabled": true,
+      "priority": 350,
+      "match": {
+        "merchantContains": ["EXAMPLE PRODUCE", "TABARK"]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000020",
+          "name": "Veggies, fruits"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Wider sync matched these produce-style merchants to Veggies, fruits.",
+        "matchedRecords": 4,
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-drugstores",
+      "enabled": true,
+      "priority": 360,
+      "match": {
+        "merchantContains": [
+          "EXAMPLE PAYMENT-*OLA ELTH",
+          "GEIDEAE*DR MINA MEDHAT",
+          "DR.SAMEH NABIL PHARMAC",
+          "ELEZABY",
+          "EL EZABY"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "00000000-0000-4000-8000-900000000013",
+          "name": "Drugstore"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Wider sync matched pharmacy and doctor-name pharmacy merchants to Drugstore.",
+        "matchedRecords": 7,
         "confidence": "medium"
       }
     },
@@ -635,7 +759,13 @@
       "enabled": true,
       "priority": 500,
       "match": {
-        "merchantContains": ["ENI GASTEC", "OLA ENERGY"]
+        "merchantContains": [
+          "ENI GASTEC",
+          "OLA ENERGY",
+          "CHILLOUT",
+          "CHILL OUT",
+          "MOBIL NEW NARGIS"
+        ]
       },
       "assign": {
         "category": {
@@ -652,7 +782,7 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Matched fuel merchants to Fuel.",
-        "matchedRecords": 2,
+        "matchedRecords": 7,
         "confidence": "medium"
       }
     },
