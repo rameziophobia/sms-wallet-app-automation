@@ -123,6 +123,27 @@ describe("rule-driven SMS parsing", () => {
     });
   });
 
+  it("labels veggies and fruit records as Us", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "Your Credit Card ending with *** 5555 has been used for EGP 517.50 on 05/06/2026 at EXAMPLE PRODUCE. Your available limit is EGP 26145.43",
+      receivedAt: "2026-06-05T20:30:46.817Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(categorized.category?.name).toBe("Veggies, fruits");
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Us"]);
+    expect(record).toMatchObject({
+      categoryId: "00000000-0000-4000-8000-900000000020",
+      labelIds: ["00000000-0000-4000-8000-900000000022"],
+    });
+  });
+
   it("skips OTP/security messages", () => {
     expect(() =>
       parseSms({

@@ -730,7 +730,13 @@
         "category": {
           "id": "00000000-0000-4000-8000-900000000020",
           "name": "Veggies, fruits"
-        }
+        },
+        "labels": [
+          {
+            "id": "00000000-0000-4000-8000-900000000022",
+            "name": "Shared"
+          }
+        ]
       },
       "source": {
         "kind": "wallet-record-correlation",
