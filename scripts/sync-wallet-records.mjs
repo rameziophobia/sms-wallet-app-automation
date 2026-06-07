@@ -4,7 +4,7 @@ import process from "process";
 
 const DEFAULT_API_BASE = "https://rest.budgetbakers.com/wallet";
 const RECORDS_ENDPOINT = "/v1/api/records";
-const START_DATE = "2025-12-07";
+const DEFAULT_START_DATE = "2024-12-07";
 const PAGE_LIMIT = 200;
 const OUTPUT_DIR = path.join(process.cwd(), "data", "temp", "wallet-records");
 const ACCOUNTS_FILE = path.join(process.cwd(), "data", "wallet", "accounts.json");
@@ -194,7 +194,7 @@ function mergeHeaders(headersList) {
   );
 }
 
-async function syncAccountRecords({ baseUrl, token, syncedAt, account }) {
+async function syncAccountRecords({ baseUrl, token, syncedAt, account, startDate }) {
   const records = [];
   const offsets = [];
   const headersList = [];
@@ -206,7 +206,7 @@ async function syncAccountRecords({ baseUrl, token, syncedAt, account }) {
 
     const query = {
       accountId: account.id,
-      recordDate: `gte.${START_DATE}`,
+      recordDate: `gte.${startDate}`,
       limit: PAGE_LIMIT,
       offset,
       sortBy: "-recordDate",
@@ -234,7 +234,7 @@ async function syncAccountRecords({ baseUrl, token, syncedAt, account }) {
   const headers = mergeHeaders(headersList);
   const query = {
     accountId: account.id,
-    recordDate: `gte.${START_DATE}`,
+    recordDate: `gte.${startDate}`,
     limit: PAGE_LIMIT,
     sortBy: "-recordDate",
   };
@@ -281,6 +281,7 @@ async function main() {
   const env = await loadEnv();
   const token = env.WALLET_TOKEN || env.WALLET_API_TOKEN;
   const baseUrl = env.WALLET_API_BASE || DEFAULT_API_BASE;
+  const startDate = env.WALLET_RECORDS_START_DATE || DEFAULT_START_DATE;
 
   if (!token || token === "replace_me" || token === "my_token") {
     throw new Error(
@@ -304,6 +305,7 @@ async function main() {
       token,
       syncedAt,
       account,
+      startDate,
     });
 
     await writeJson(account.fileName, result.output);
@@ -313,7 +315,7 @@ async function main() {
   await writeJson("sync-manifest.json", {
     syncedAt,
     baseUrl,
-    startDate: START_DATE,
+    startDate,
     selectedAccounts: SELECTED_ACCOUNTS.map(({ name, id }) => ({ name, id })),
     endpoints: manifestEntries,
   });
