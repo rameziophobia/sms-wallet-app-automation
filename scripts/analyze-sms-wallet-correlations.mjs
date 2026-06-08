@@ -253,6 +253,96 @@ function samplePattern(sms) {
   return normalize(sms.message).replace(/[0-9][0-9,.]*/g, "#").slice(0, 180);
 }
 
+function normalizedCurrency(value) {
+  if (!value) return undefined;
+  if (value === "جم") return "EGP";
+  return value.toUpperCase();
+}
+
+function directionFromMessage(message) {
+  const body = upper(message);
+
+  if (
+    body.includes("CREDITED") ||
+    body.includes("CASH DEPOSIT") ||
+    body.includes("DEPOSIT INTEREST") ||
+    body.includes("TRANSFER TO") ||
+    body.includes("تم رد") ||
+    body.includes("تحويل لحظي لحسابكم")
+  ) {
+    return "income";
+  }
+
+  if (
+    body.includes("DEBITED") ||
+    body.includes("WITHDRAWAL") ||
+    body.includes("PURCHASE FROM") ||
+    body.includes("TRANSFER FROM") ||
+    body.includes("INTERNET BANKING TRANSFER FROM") ||
+    body.includes("تم خصم")
+  ) {
+    return "expense";
+  }
+
+  return undefined;
+}
+
+function recordDateFromUnsupportedSms(sms) {
+  const body = normalize(sms.message);
+  const dateToken = body.match(/\b(?<dateToken>\d{2}[A-Z]{3}\d{2})\b/i)?.groups
+    ?.dateToken;
+  const dayMonthYear = body.match(
+    /(?:on|يوم)\s+(?<day>\d{1,2})[-/](?<month>\d{1,2})(?:[-/](?<year>\d{2,4}))?/iu,
+  )?.groups;
+
+  return deriveRecordDate(
+    {
+      dateToken,
+      day: dayMonthYear?.day,
+      month: dayMonthYear?.month,
+      year:
+        dayMonthYear?.year?.length === 2
+          ? String(2000 + Number(dayMonthYear.year))
+          : dayMonthYear?.year,
+    },
+    sms.receivedAt,
+  );
+}
+
+function extractUnsupportedAmountCandidates(sms) {
+  const body = normalize(sms.message);
+  const direction = directionFromMessage(body);
+
+  if (!direction) return [];
+
+  const candidates = new Map();
+  const addCandidate = (amountText, currencyText) => {
+    const amount = Number(String(amountText).replace(/,/g, ""));
+    const currency = normalizedCurrency(currencyText);
+
+    if (!Number.isFinite(amount) || amount <= 0 || !currency) return;
+    candidates.set(`${currency}:${amount}`, { amount, currency, direction });
+  };
+
+  for (const match of body.matchAll(
+    /\b(?<currency>EGP|USD|EUR|AED|CAD)\s*(?<amount>\d[\d,]*(?:\.\d+)?)/giu,
+  )) {
+    addCandidate(match.groups.amount, match.groups.currency);
+  }
+
+  for (const match of body.matchAll(
+    /(?<amount>\d[\d,]*(?:\.\d+)?)\s*(?<currency>EGP|USD|EUR|AED|CAD|جم)\b/giu,
+  )) {
+    addCandidate(match.groups.amount, match.groups.currency);
+  }
+
+  const recordDate = recordDateFromUnsupportedSms(sms);
+  return [...candidates.values()].map((candidate) => ({
+    ...candidate,
+    recordDate,
+  }));
+}
+
 function readSmsBackup(xml, startDate) {
   const startMs = Date.parse(`${startDate}T00:00:00.000Z`);
   const messages = [];
@@ -358,6 +448,22 @@ function findWalletRecordMatch({ recordsByAccount, route, transaction }) {
   return undefined;
 }
 
+function findWalletRecordMatchesAcrossAccounts({ walletRecords, transaction }) {
+  const targetAmount = signedAmount(transaction);
+  const targetDay = dateKey(transaction.recordDate);
+
+  return walletRecords.filter((record) => {
+    const amount = recordAmount(record);
+    const currency = recordCurrency(record);
+
+    return (
+      dateKey(record.recordDate) === targetDay &&
+      Math.abs(amount - targetAmount) < 0.01 &&
+      (!currency || currency === transaction.currency)
+    );
+  });
+}
+
 async function main() {
   const rules = JSON.parse(await readFile(RULES_PATH, "utf8"));
   const smsMessages = readSmsBackup(await readFile(SMS_BACKUP_PATH, "utf8"), START_DATE);
@@ -388,6 +494,7 @@ async function main() {
   const categoryStats = new Map();
   const matchStrategies = new Map();
   const unsupported = [];
+  const unsupportedAmountCandidates = new Map();
   const routeMissing = [];
   const unmatched = [];
   const correlations = new Map();
@@ -404,6 +511,64 @@ async function main() {
     if (parsed.unsupported) {
       stats.unsupported += 1;
       unsupported.push(sms);
+
+      for (const transaction of extractUnsupportedAmountCandidates(sms)) {
+        const matches = findWalletRecordMatchesAcrossAccounts({
+          walletRecords,
+          transaction,
+        });
+
+        if (!matches.length) continue;
+
+        const key = `${sms.sender} | ${samplePattern(sms)}`;
+        const group = unsupportedAmountCandidates.get(key) || {
+          count: 0,
+          matchedCandidates: 0,
+          sender: sms.sender,
+          pattern: samplePattern(sms),
+          accounts: new Map(),
+          categories: new Map(),
+          examples: [],
+        };
+
+        group.count += 1;
+        group.matchedCandidates += matches.length;
+
+        for (const record of matches) {
+          if (record.accountName) {
+            group.accounts.set(
+              record.accountName,
+              (group.accounts.get(record.accountName) || 0) + 1,
+            );
+          }
+
+          if (record.category?.name) {
+            group.categories.set(
+              record.category.name,
+              (group.categories.get(record.category.name) || 0) + 1,
+            );
+          }
+        }
+
+        if (group.examples.length < 3) {
+          group.examples.push({
+            amount: transaction.amount,
+            currency: transaction.currency,
+            direction: transaction.direction,
+            date: dateKey(transaction.recordDate),
+            matches: matches.slice(0, 3).map((record) => ({
+              account: record.accountName,
+              amount: recordAmount(record),
+              currency: recordCurrency(record),
+              category: record.category?.name,
+              counterParty: record.counterParty || null,
+            })),
+          });
+        }
+
+        unsupportedAmountCandidates.set(key, group);
+      }
+
       continue;
     }
 
@@ -533,6 +698,18 @@ async function main() {
     unsupportedTop: [...unsupportedGroups.values()]
       .sort((a, b) => b.count - a.count)
       .slice(0, 60),
+    unsupportedAmountCandidates: [...unsupportedAmountCandidates.values()]
+      .map((value) => ({
+        count: value.count,
+        matchedCandidates: value.matchedCandidates,
+        sender: value.sender,
+        pattern: value.pattern,
+        accounts: [...value.accounts.entries()].sort((a, b) => b[1] - a[1]),
+        categories: [...value.categories.entries()].sort((a, b) => b[1] - a[1]),
+        examples: value.examples,
+      }))
+      .sort((a, b) => b.matchedCandidates - a.matchedCandidates)
+      .slice(0, 80),
     routeMissing: routeMissing.slice(0, 60).map(({ sms, transaction }) => ({
       sender: sms.sender,
       parseRuleId: transaction.parseRuleId,
