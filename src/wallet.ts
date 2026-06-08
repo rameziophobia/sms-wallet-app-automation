@@ -2,6 +2,7 @@ import { HttpError } from "./errors";
 import type { CategorizedTransaction, Env, WalletRecordInput } from "./types";
 
 const DEFAULT_WALLET_API_BASE = "https://rest.budgetbakers.com/wallet";
+const WALLET_SYSTEM_TRANSFER_CATEGORY_ID = "5c5c4e21-00c8-8000-8000-000000000000";
 
 function truncate(value: string | undefined, maxLength: number): string | undefined {
   if (!value) return undefined;
@@ -41,6 +42,13 @@ function buildNote(transaction: CategorizedTransaction): string | undefined {
   );
 }
 
+function assignableCategoryId(transaction: CategorizedTransaction): string | undefined {
+  if (!transaction.category) return undefined;
+  if (transaction.category.id === WALLET_SYSTEM_TRANSFER_CATEGORY_ID) return undefined;
+
+  return transaction.category.id;
+}
+
 export function buildWalletRecord(
   transaction: CategorizedTransaction,
 ): WalletRecordInput {
@@ -49,13 +57,14 @@ export function buildWalletRecord(
     255,
   );
   const note = buildNote(transaction);
+  const categoryId = assignableCategoryId(transaction);
   const record: WalletRecordInput = {
     accountId: transaction.account.id,
     amount: formatAmount(transaction),
     recordDate: transaction.recordDate,
     paymentType: transaction.paymentType,
     recordState: transaction.recordState,
-    ...(transaction.category ? { categoryId: transaction.category.id } : {}),
+    ...(categoryId ? { categoryId } : {}),
     ...(transaction.labels.length
       ? { labelIds: transaction.labels.map((label) => label.id) }
       : {}),
