@@ -99,6 +99,38 @@
       "veggiesFruits": {
         "id": "7369e8f9-145b-484c-a88c-4d355dee8ac2",
         "name": "Veggies, fruits"
+      },
+      "transfer": {
+        "id": "5c5c4e21-00c8-8000-8000-000000000000",
+        "name": "Transfer"
+      },
+      "uber": {
+        "id": "cf2e0037-f6fb-4bf1-a032-d360761f8480",
+        "name": "Uber"
+      },
+      "workRestaurant": {
+        "id": "7a402dd9-cdbd-4a8f-8757-d9564e053a3c",
+        "name": "Work restaurant"
+      },
+      "outingFees": {
+        "id": "5c5c177c-003c-8000-8000-000000000000",
+        "name": "Outing Fees"
+      },
+      "chocolate": {
+        "id": "ff32ff1c-04ea-4736-8e3b-f64e721ad3ac",
+        "name": "Chocolate"
+      },
+      "clothes": {
+        "id": "af413ab2-e6cf-4d99-9f2a-42638c1cabd6",
+        "name": "Clothes"
+      },
+      "bakery": {
+        "id": "758bf562-90d5-4db4-b6b0-94a975e5a4ae",
+        "name": "Bakery"
+      },
+      "outing": {
+        "id": "404a21c0-e18f-4a4a-84c2-f9e02c6f29b0",
+        "name": "Outing"
       }
     },
     "labels": {
@@ -151,9 +183,101 @@
         "bodyRegex": "(توعية|الاحتيال|benefits|airport lounges|T&Cs apply)"
       },
       "reason": "Marketing and awareness messages are not Wallet transactions."
+    },
+    {
+      "id": "ignore-nbe-card-payment-confirmation",
+      "enabled": true,
+      "priority": 31,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": [
+          "نشكركم علي سداد",
+          "لبطاقة رقم"
+        ]
+      },
+      "reason": "Credit-card payment confirmations are settlement notices, not merchant transactions."
+    },
+    {
+      "id": "ignore-nbe-card-payment-reminder",
+      "enabled": true,
+      "priority": 32,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": [
+          "رجاء سداد",
+          "كحد ادني"
+        ]
+      },
+      "reason": "Credit-card payment reminders are not individual transactions."
+    },
+    {
+      "id": "ignore-nbe-insufficient-balance",
+      "enabled": true,
+      "priority": 33,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": [
+          "لا يوجد رصيد كاف"
+        ]
+      },
+      "reason": "Insufficient-balance notices are failed transactions."
+    },
+    {
+      "id": "ignore-hsbc-declined-transactions",
+      "enabled": true,
+      "priority": 34,
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyRegex": "(was declined|declined due to invalid PIN)"
+      },
+      "reason": "Declined card attempts are not posted Wallet records."
+    },
+    {
+      "id": "ignore-zero-amount-card-authorizations",
+      "enabled": true,
+      "priority": 35,
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyRegex": "Use PIN .* to pay [A-Z]{3}\\s*0(?:\\.0{1,2})?\\b"
+      },
+      "reason": "Zero-amount card authorizations are not Wallet transactions."
     }
   ],
   "parseRules": [
+    {
+      "id": "hsbc-pin-card-purchase",
+      "enabled": true,
+      "priority": 95,
+      "description": "HSBC card purchase authorization message with PIN prompt.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": [
+          "Use PIN",
+          "to pay",
+          "with HSBC card ending"
+        ]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "credit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "Use PIN \\d+ to pay (?<currency>[A-Z]{3})\\s*(?<amount>(?!0+(?:\\.0{1,2})?\\b)[\\d,]+(?:\\.\\d{1,2})?) at (?<merchant>.+?) with HSBC card ending (?<cardLast4>\\d{4})",
+        "flags": "u",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from HSBC PIN purchase SMS patterns in local SMS backup.",
+        "confidence": "high"
+      }
+    },
     {
       "id": "hsbc-egp-credit-card-purchase",
       "enabled": true,
@@ -564,6 +688,9 @@
         "senderEquals": "HSBC",
         "cardLast4In": [
           "3945"
+        ],
+        "currencyCodes": [
+          "EGP"
         ]
       },
       "account": {
@@ -702,6 +829,33 @@
       }
     },
     {
+      "id": "merchant-dunkin-to-coffee",
+      "enabled": true,
+      "priority": 120,
+      "match": {
+        "merchantContains": [
+          "DUNKIN"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
+          "name": "Coffee"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
       "id": "merchant-eat-out",
       "enabled": true,
       "priority": 200,
@@ -734,6 +888,255 @@
         "kind": "wallet-record-correlation",
         "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
         "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-uber-to-uber",
+      "enabled": true,
+      "priority": 210,
+      "match": {
+        "merchantContains": [
+          "UBER"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "cf2e0037-f6fb-4bf1-a032-d360761f8480",
+          "name": "Uber"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-work-restaurants",
+      "enabled": true,
+      "priority": 240,
+      "match": {
+        "merchantContains": [
+          "WE ACCEPT",
+          "POTTERY"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "7a402dd9-cdbd-4a8f-8757-d9564e053a3c",
+          "name": "Work restaurant"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-cinemas-to-outing-fees",
+      "enabled": true,
+      "priority": 245,
+      "match": {
+        "merchantContains": [
+          "MAJID AL FUTTAIM CINEM",
+          "GALAXYCINEMA",
+          "VOX CINEMAS"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c177c-003c-8000-8000-000000000000",
+          "name": "Outing Fees"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-chocolate",
+      "enabled": true,
+      "priority": 246,
+      "match": {
+        "merchantContains": [
+          "GEIDEAE*MADKOUR",
+          "SAMY SALAMA"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "ff32ff1c-04ea-4736-8e3b-f64e721ad3ac",
+          "name": "Chocolate"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-clothes",
+      "enabled": true,
+      "priority": 247,
+      "match": {
+        "merchantContains": [
+          "TIE HOUSE"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "af413ab2-e6cf-4d99-9f2a-42638c1cabd6",
+          "name": "Clothes"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-gifts-and-joy-more",
+      "enabled": true,
+      "priority": 248,
+      "match": {
+        "merchantContains": [
+          "ETOILE CO"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c07d7-0014-8000-8000-000000000000",
+          "name": "Gifts & joy"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-eat-out-more",
+      "enabled": true,
+      "priority": 249,
+      "match": {
+        "merchantContains": [
+          "GEIDEAE*ABU ADHAM",
+          "GEIDEAE*SOKAR MARKET",
+          "FAWRY*BLACKMUG"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "1ab016da-658a-4d9c-856e-d3dddf29767b",
+          "name": "Eat out"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-bakery",
+      "enabled": true,
+      "priority": 250,
+      "match": {
+        "merchantContains": [
+          "PAYMOB-*PALME"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "758bf562-90d5-4db4-b6b0-94a975e5a4ae",
+          "name": "Bakery"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "medium"
+      }
+    },
+    {
+      "id": "merchant-outing-more",
+      "enabled": true,
+      "priority": 251,
+      "match": {
+        "merchantContains": [
+          "IBN AL SHAM"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "404a21c0-e18f-4a4a-84c2-f9e02c6f29b0",
+          "name": "Outing"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "medium"
       }
     },
     {
@@ -824,6 +1227,35 @@
       }
     },
     {
+      "id": "merchant-more-drugstores",
+      "enabled": true,
+      "priority": 365,
+      "match": {
+        "merchantContains": [
+          "SAMEH NABIL ZAKI",
+          "NEVEEN TANGO PHARMACY",
+          "DR REMONDA PHARMACY"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c07db-0014-8000-8000-000000000000",
+          "name": "Drugstore"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
       "id": "merchant-internet",
       "enabled": true,
       "priority": 400,
@@ -850,6 +1282,61 @@
         "kind": "wallet-record-correlation",
         "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
         "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-more-internet",
+      "enabled": true,
+      "priority": 405,
+      "match": {
+        "merchantContains": [
+          "ORANGE - HOME",
+          "EXPRESSVPN.COM"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c1b5a-0046-8000-8000-000000000000",
+          "name": "Internet"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-internet-more-branches",
+      "enabled": true,
+      "priority": 406,
+      "match": {
+        "merchantContains": [
+          "ORANGE - REHAB MINI"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c1b5a-0046-8000-8000-000000000000",
+          "name": "Internet"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "medium"
       }
     },
     {
@@ -908,6 +1395,33 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-more-books-audio",
+      "enabled": true,
+      "priority": 605,
+      "match": {
+        "merchantContains": [
+          "GOOGLE CLOZEMASTER"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c1777-003c-8000-8000-000000000000",
+          "name": "Books, audio, subscription"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
         "confidence": "high"
       }
     },
@@ -1020,6 +1534,31 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-transfer-inward-and-atm",
+      "enabled": true,
+      "priority": 1100,
+      "match": {
+        "merchantRegex": "^(IPN INWARD TRANSFER|NBE ATM\\d+|VALU)$"
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c4e21-00c8-8000-8000-000000000000",
+          "name": "Transfer"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
         "confidence": "high"
       }
     }
