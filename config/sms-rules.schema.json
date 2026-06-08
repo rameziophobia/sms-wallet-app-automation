@@ -9,6 +9,7 @@
     "version",
     "metadata",
     "references",
+    "defaults",
     "ignoreRules",
     "parseRules",
     "accountRoutes",
@@ -58,6 +59,16 @@
         },
         "labels": {
           "$ref": "#/$defs/namedUuidMap"
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["defaultLabel"],
+      "properties": {
+        "defaultLabel": {
+          "$ref": "#/$defs/namedUuid"
         }
       }
     },

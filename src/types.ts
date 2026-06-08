@@ -143,6 +143,9 @@ export type CategorizationRule = {
 };
 
 export type SmsRules = {
+  defaults: {
+    defaultLabel: NamedWalletEntity;
+  };
   ignoreRules: IgnoreRule[];
   parseRules: ParseRule[];
   accountRoutes: AccountRoute[];

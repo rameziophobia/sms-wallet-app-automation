@@ -1,17 +1,11 @@
 import { HttpError } from "./errors";
-import { findAccountRoute, findCategorizationRule } from "./rules";
+import { findAccountRoute, findCategorizationRule, rules } from "./rules";
 import type {
   CategorizedTransaction,
-  NamedWalletEntity,
   ParsedTransaction,
   RoutedTransaction,
   SmsMessage,
 } from "./types";
-
-const DEFAULT_LABEL: NamedWalletEntity = {
-  id: "00000000-0000-4000-8000-900000000021",
-  name: "Mi",
-};
 
 export function routeAccount(
   sms: SmsMessage,
@@ -41,7 +35,9 @@ export function categorizeTransaction(
   const rule = findCategorizationRule(sms, transaction);
   const categorized: CategorizedTransaction = {
     ...transaction,
-    labels: rule?.assign.labels?.length ? rule.assign.labels : [DEFAULT_LABEL],
+    labels: rule?.assign.labels?.length
+      ? rule.assign.labels
+      : [rules.defaults.defaultLabel],
   };
 
   if (rule) {
