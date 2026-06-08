@@ -38,6 +38,10 @@
         "id": "18757002-51ba-4933-969c-af1efc1157c1",
         "name": "HSBC USD"
       },
+      "nbe2": {
+        "id": "9e573b52-c8f0-477f-9fc2-a0a65b8f5536",
+        "name": "NBE2"
+      },
       "savings": {
         "id": "ba8b57e8-e119-492a-8583-056112af2e2c",
         "name": "Savings"
@@ -788,6 +792,52 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "nbe-account-0016-to-savings",
+      "enabled": true,
+      "priority": 121,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": [
+          "حسابكم رقم 0016"
+        ],
+        "cardLast4In": [
+          "0016"
+        ]
+      },
+      "account": {
+        "id": "ba8b57e8-e119-492a-8583-056112af2e2c",
+        "name": "Savings"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from expanded four-year route-missing amount/date matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "nbe-account-0220-to-nbe2",
+      "enabled": true,
+      "priority": 122,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyIncludes": [
+          "حسابكم رقم 0220"
+        ],
+        "cardLast4In": [
+          "0220"
+        ]
+      },
+      "account": {
+        "id": "9e573b52-c8f0-477f-9fc2-a0a65b8f5536",
+        "name": "NBE2"
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from expanded four-year route-missing amount/date matches.",
         "confidence": "high"
       }
     },

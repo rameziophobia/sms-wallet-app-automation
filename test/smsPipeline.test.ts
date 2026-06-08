@@ -94,6 +94,66 @@ describe("rule-driven SMS parsing", () => {
     expect(categorized.category?.name).toBe("Coffee");
   });
 
+  it("routes old BanK-AlAhly 0220 instant transfers to NBE2", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message:
+        "تم تنفيذ تحويل لحظي من حسابكم رقم 0220 بمبلغ 500 جم إلى RAMEZ N**** W***** B**** رقم مرجعي 123456 يوم 19-11 الساعة 10:00 للمزيد اتصل بـ 19623",
+      receivedAt: "2023-11-19T08:00:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(parsed).toMatchObject({
+      amount: 500,
+      currency: "EGP",
+      cardLast4: "0220",
+      merchant: "Instant transfer",
+      direction: "expense",
+      paymentType: "transfer",
+      parseRuleId: "nbe-instant-transfer-out",
+    });
+    expect(routed.account.name).toBe("NBE2");
+    expect(categorized.category?.name).toBeUndefined();
+    expect(record).toMatchObject({
+      accountId: "9e573b52-c8f0-477f-9fc2-a0a65b8f5536",
+      amount: "-500.00",
+      paymentType: "transfer",
+    });
+  });
+
+  it("routes old BanK-AlAhly 0016 instant transfers to Savings", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message:
+        "تم إضافة تحويل لحظي لحسابكم رقم 0016 بمبلغ 185268 جم من محمود فراج محمد جنيدى رقم مرجعي 123456 يوم 12-02 الساعة 10:00 للمزيد اتصل بـ 19623",
+      receivedAt: "2024-02-12T08:00:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const record = buildWalletRecord(categorizeTransaction(sms, routed));
+
+    expect(parsed).toMatchObject({
+      amount: 185268,
+      currency: "EGP",
+      cardLast4: "0016",
+      merchant: "Instant transfer",
+      direction: "income",
+      paymentType: "transfer",
+      parseRuleId: "nbe-instant-transfer-in",
+    });
+    expect(routed.account.name).toBe("Savings");
+    expect(record).toMatchObject({
+      accountId: "ba8b57e8-e119-492a-8583-056112af2e2c",
+      amount: "185268.00",
+      paymentType: "transfer",
+    });
+  });
+
   it("parses HSBC outward account transfers", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
