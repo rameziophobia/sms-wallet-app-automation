@@ -10,3 +10,18 @@ IDEMPOTENCY_TTL_SECONDS = "604800"
 [[kv_namespaces]]
 binding = "IDEMPOTENCY"
 id = "00000000000000000000000000000000"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+persist = true
+head_sampling_rate = 1
