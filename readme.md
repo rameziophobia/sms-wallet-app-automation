@@ -1,34 +1,180 @@
-# SMS → Wallet Webhook
+# SMS to Wallet Webhook
 
-Receives SMS from your Android phone via **SMS Gate**, applies your custom
-rules, and posts entries to your Wallet API automatically.
+This project receives bank SMS messages from an Android phone, turns matching
+messages into Wallet records, and posts them to the BudgetBakers Wallet REST API.
 
-## Wallet API Reference
+The intended workflow is:
 
-[reference](https://rest.budgetbakers.com/wallet/reference)
-SMS GATE: https://sms-gate.app/
-
-## Architecture
-
-```
-SMS arrives on phone
-      ↓
-SMS Gate app fires POST to your webhook URL
-      ↓
-Cloudflare Worker (TypeScript, free tier)
-      ↓
-  1. Filter:     is this a bank SMS?
-  2. Parse:      extract amount, currency, type, merchant
-  3. Route:      choose the Wallet account from sender/card/currency rules
-  4. Categorize: apply your hand-written merchant rules
-  5. Post:       call your wallet API
+```txt
+Sync Wallet settings
+  -> import SMS backup and temporary Wallet history locally
+  -> adjust SMS parsing/routing/category rules
+  -> deploy the Cloudflare Worker
+  -> connect SMS Gate on Android
 ```
 
----
+The app is rule-based on purpose. It does not try to infer categories at runtime.
+You sync your Wallet metadata and a temporary slice of history first, use that
+real data to tune `config/sms-rules.json`, then deploy predictable rules.
 
-## Rules
+## What It Does
 
-Custom parsing, account routing, and merchant categorization rules live in:
+```txt
+Bank SMS arrives on Android phone
+  -> SMS Gate sends a webhook
+  -> Cloudflare Worker verifies the request signature
+  -> Worker parses the SMS with config/sms-rules.json
+  -> Worker routes it to the correct Wallet account
+  -> Worker applies category and label rules when known
+  -> Worker posts a record to Wallet
+  -> Worker stores an idempotency key in Cloudflare KV
+```
+
+Current endpoints:
+
+```txt
+GET  /health
+POST /sms-webhook
+```
+
+The Worker accepts SMS Gate `sms:received` webhook payloads.
+
+## Prerequisites
+
+- Node.js 24
+- A BudgetBakers Wallet API token
+- A Cloudflare account
+- Wrangler CLI access through this project
+- An Android phone that receives the bank SMS messages
+- SMS Gate installed on the Android phone
+- Optional but recommended: an SMS Backup & Restore XML export for rule tuning
+
+Use Node 24 before running scripts:
+
+```bash
+nvm use 24
+npm install
+```
+
+## Important Privacy Notes
+
+This repo intentionally has two kinds of data:
+
+- `data/wallet/*.json` contains Wallet settings snapshots and is intended to be
+  committed in this project.
+- `data/temp/` contains private SMS backups and temporary transaction history.
+  It is gitignored and should stay local.
+
+Do not commit `.env`, `.dev.vars`, SMS backup XML files, raw Wallet records, or
+anything under `data/temp/`.
+
+The sync scripts never print or write Wallet token values. Still, review changes
+before committing because Wallet settings can contain private metadata.
+
+## Environment
+
+Create `.env` from `.env.example`:
+
+```bash
+cp .env.example .env
+```
+
+Set at least:
+
+```env
+WALLET_TOKEN=replace_me
+WALLET_API_BASE=https://rest.budgetbakers.com/wallet
+```
+
+`WALLET_TOKEN` is used by the local sync scripts. The deployed Worker uses the
+Cloudflare secret `WALLET_API_TOKEN`.
+
+## Step 1: Sync Wallet Settings
+
+Start by fetching your current Wallet configuration:
+
+```bash
+npm run sync:wallet
+```
+
+This writes committed snapshots under `data/wallet/`:
+
+```txt
+accounts.json
+categories.json
+labels.json
+record-rules.json
+budgets.json
+goals.json
+standing-orders.json
+standing-order-items.json
+api-usage-stats.json
+sync-manifest.json
+```
+
+The script uses Wallet User Data pagination with `limit=200` and follows
+`nextOffset` until each endpoint is complete.
+
+To inspect counts without dumping private details:
+
+```bash
+jq '.endpoints[] | {endpoint, status, count, requests}' data/wallet/sync-manifest.json
+```
+
+Commit the settings snapshot when it is correct.
+
+## Step 2: Add Local SMS Backup
+
+Export SMS history from your phone with an SMS backup app, then place the XML
+file under `data/temp/`.
+
+Example:
+
+```txt
+data/temp/sms-20260607161751.xml
+```
+
+This XML is not the live SMS Gate schema. It is only a local source of real
+messages so you can design and test rules before turning on automation.
+
+## Step 3: Sync Temporary Wallet Records
+
+Sync recent Wallet records for the selected accounts:
+
+```bash
+npm run sync:records
+```
+
+By default, this writes files under:
+
+```txt
+data/temp/wallet-records/
+```
+
+The records sync is intentionally local and gitignored. It is used to compare
+real Wallet records with real SMS messages while tuning rules.
+
+The default start date is defined in `scripts/sync-wallet-records.mjs`. You can
+override it for a specific run:
+
+```bash
+WALLET_RECORDS_START_DATE=2025-06-08 npm run sync:records
+```
+
+The current temporary sync focuses on these accounts:
+
+```txt
+Credit
+HSBC
+HSBC Cash back
+HSBC credit
+HSBC USD
+Savings
+```
+
+## Step 4: Tune SMS Rules
+
+Rules live in:
 
 ```txt
 config/sms-rules.json
@@ -40,45 +186,45 @@ The schema is:
 config/sms-rules.schema.json
 ```
 
-The current rules were seeded from:
+The rules file has four main sections:
 
-- synced Wallet settings in `data/wallet/*.json`
-- temporary Wallet records under `data/temp/wallet-records/`
-- an SMS Backup & Restore XML file under `data/temp/`
+- `ignoreRules`: messages that should never create Wallet records.
+- `parseRules`: sender/body patterns that extract amount, currency, direction,
+  merchant, counterparty, card number, and record date.
+- `accountRoutes`: rules that choose the Wallet account after parsing.
+- `categorizationRules`: optional merchant/counterparty rules that assign
+  category and labels.
 
-`data/temp/` is intentionally gitignored.
+Use the synced data together:
 
----
+- `data/wallet/accounts.json` gives account IDs.
+- `data/wallet/categories.json` gives category IDs.
+- `data/wallet/labels.json` gives label IDs.
+- `data/temp/wallet-records/*.json` shows how records were historically entered.
+- `data/temp/*.xml` shows how the bank SMS messages are worded.
 
-## Local development
+Current behavior:
+
+- Bank-AlAhly messages route to Savings or Credit depending on the SMS pattern.
+- HSBC messages route to HSBC Cash back, HSBC credit, or HSBC USD depending on
+  the account/card/currency pattern.
+- Records default to the `Mi` label.
+- Grocery rules that are known to be shared, such as general groceries and
+  veggies/fruits, use the `Us` label instead.
+- If no categorization rule matches, the record can still be posted without a
+  category.
+- Wallet notes are clamped to 255 characters before posting.
+
+After changing rules, run:
 
 ```bash
-nvm use 24
-npm install
-npx wrangler dev
-# → running on http://localhost:8787
-
-# Expose locally for testing with ngrok:
-ngrok http 8787
-# copy the https URL, use as webhook in SMS Gate
+npm run typecheck
+npm test
 ```
 
-Test it manually:
+## Step 5: Test Locally
 
-```bash
-curl -X POST http://localhost:8787/sms-webhook \
-  -H "Content-Type: application/json" \
-  -d '{
-    "event": "sms:received",
-    "payload": {
-      "sender": "HSBC",
-      "message": "Your Credit Card ending with *** 7777 has been used for EGP 120 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 65287.00",
-      "receivedAt": "2026-06-05T10:47:59.496Z"
-    }
-  }'
-```
-
-For local development, create `.dev.vars`:
+Create `.dev.vars` for Wrangler local development:
 
 ```env
 WALLET_API_BASE=https://rest.budgetbakers.com/wallet
@@ -87,51 +233,209 @@ REQUIRE_SMS_GATE_SIGNATURE=false
 IDEMPOTENCY_TTL_SECONDS=604800
 ```
 
-For production, set `REQUIRE_SMS_GATE_SIGNATURE=true` and configure
-`SMS_GATE_SIGNING_KEY`.
-
-Run checks:
+Start the Worker locally:
 
 ```bash
-npm run typecheck
-npm test
+npm run dev
 ```
 
----
+Health check:
 
-## Deploy to Cloudflare Workers (free)
+```bash
+curl http://localhost:8787/health
+```
 
-1. Install Wrangler and log in:
-   ```bash
-   npm install -g wrangler
-   wrangler login
-   ```
-2. Set your secrets (env vars):
-   ```bash
-   wrangler secret put WALLET_API_BASE
-   wrangler secret put WALLET_API_TOKEN
-   wrangler secret put SMS_GATE_SIGNING_KEY
-   ```
-3. Create a KV namespace for idempotency and replace the placeholder ID in
-   `wrangler.toml`:
-   ```bash
-   wrangler kv namespace create IDEMPOTENCY
-   ```
-4. Deploy:
-   ```bash
-   wrangler deploy
-   # → https://sms-wallet-webhook.<your-subdomain>.workers.dev
-   ```
+Manual SMS test:
 
-Free tier: **100,000 requests/day**, no cold starts, always-on globally.
+```bash
+curl -X POST http://localhost:8787/sms-webhook \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "sms:received",
+    "payload": {
+      "sender": "HSBC",
+      "message": "Your Credit Card ending with *** 7777 has been used for EGP 135.00 on 07/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 65287.44",
+      "receivedAt": "2026-06-07T10:42:36.321Z"
+    }
+  }'
+```
 
----
+There are also REST Client examples in:
 
-## SMS Gate setup (Android)
+```txt
+requests/sms-webhook.http
+```
 
-1. Install **SMS Gate** from Play Store (free, open-source)
-2. Open the app → Settings → Webhooks → Add webhook
-3. URL: `https://sms-wallet-webhook.<your-subdomain>.workers.dev/sms-webhook`
-4. Event: `sms:received`
-5. Method: POST
-6. Enable signature verification and use the same signing key in Cloudflare.
+When production signature verification is enabled, unsigned manual requests to
+the deployed Worker will fail. Test unsigned requests locally with
+`REQUIRE_SMS_GATE_SIGNATURE=false`, or send real signed requests from SMS Gate.
+
+## Step 6: Deploy to Cloudflare
+
+Log in:
+
+```bash
+npx wrangler login
+```
+
+Create a KV namespace for idempotency:
+
+```bash
+npx wrangler kv namespace create IDEMPOTENCY
+```
+
+Put the returned namespace ID in `wrangler.toml`:
+
+```toml
+[[kv_namespaces]]
+binding = "IDEMPOTENCY"
+id = "replace_with_namespace_id"
+```
+
+Set production secrets:
+
+```bash
+npx wrangler secret put WALLET_API_TOKEN
+```
+
+Generate an SMS Gate signing key:
+
+```bash
+openssl rand -hex 32
+```
+
+Save that same value in Cloudflare:
+
+```bash
+npx wrangler secret put SMS_GATE_SIGNING_KEY
+```
+
+For production, keep signature verification enabled in `wrangler.toml`:
+
+```toml
+[vars]
+WALLET_API_BASE = "https://rest.budgetbakers.com/wallet"
+REQUIRE_SMS_GATE_SIGNATURE = "true"
+IDEMPOTENCY_TTL_SECONDS = "604800"
+```
+
+Deploy:
+
+```bash
+npm run deploy
+```
+
+Wrangler prints your Worker URL. It will look like:
+
+```txt
+https://sms-wallet-webhook.<your-workers-subdomain>.workers.dev
+```
+
+The webhook endpoint is:
+
+```txt
+https://sms-wallet-webhook.<your-workers-subdomain>.workers.dev/sms-webhook
+```
+
+Watch live logs:
+
+```bash
+npx wrangler tail sms-wallet-webhook
+```
+
+## Step 7: Set Up SMS Gate
+
+Install SMS Gate on the Android phone from the official project:
+
+```txt
+https://github.com/capcom6/android-sms-gateway/releases/latest
+```
+
+The SMS Gate cloud server setting is not where the Worker URL goes. Leave the
+cloud server on the SMS Gate default unless you are self-hosting SMS Gate itself.
+
+Add a webhook for received SMS messages. If the app UI exposes webhooks, use:
+
+```txt
+URL:    https://sms-wallet-webhook.<your-workers-subdomain>.workers.dev/sms-webhook
+Event:  sms:received
+Method: POST
+```
+
+If you do not see webhook creation in the app UI, create it through the SMS Gate
+API using your SMS Gate account credentials:
+
+```bash
+curl -X POST "https://api.sms-gate.app/3rdparty/v1/webhooks" \
+  -u "<sms_gate_username>:<sms_gate_password>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://sms-wallet-webhook.<your-workers-subdomain>.workers.dev/sms-webhook",
+    "event": "sms:received"
+  }'
+```
+
+List configured webhooks:
+
+```bash
+curl "https://api.sms-gate.app/3rdparty/v1/webhooks" \
+  -u "<sms_gate_username>:<sms_gate_password>"
+```
+
+Set the SMS Gate webhook signing key to the same value you stored in the
+Cloudflare `SMS_GATE_SIGNING_KEY` secret.
+
+## Day-to-Day Changes
+
+When Wallet accounts, categories, or labels change:
+
+```bash
+npm run sync:wallet
+```
+
+Then update references in `config/sms-rules.json` if IDs changed.
+
+When a new SMS format appears:
+
+1. Add the message to a local fixture or inspect it in `data/temp/`.
+2. Update `parseRules` if the app cannot parse it.
+3. Update `accountRoutes` if it routes to the wrong account.
+4. Update `categorizationRules` only if you know the category/label.
+5. Run `npm run typecheck && npm test`.
+6. Deploy.
+
+## Troubleshooting
+
+`wallet_post_failed` with `HTTP 401` usually means the Cloudflare
+`WALLET_API_TOKEN` secret is missing, expired, or set to a placeholder. Set the
+real token with `npx wrangler secret put WALLET_API_TOKEN` and redeploy.
+
+`sms_parse_unsupported` means no `parseRules` entry matched the SMS body. Add a
+parse rule, test it, and deploy.
+
+`account_route_missing` means the SMS parsed successfully but no account route
+matched the parsed fields. Add or adjust an `accountRoutes` entry.
+
+Duplicate-looking requests are ignored through Cloudflare KV idempotency. If you
+replay the exact same message while testing production, it may be treated as
+already processed until the TTL expires.
+
+TLS or handshake errors against `workers.dev` are usually caused by using an old
+or incorrect Worker URL. Use the exact URL printed by `npm run deploy`.
+
+If a manual REST Client response tab closes in Cursor, check the REST Client
+output panel or temporarily use `curl` from the terminal for the same request.
+
+## Useful Commands
+
+```bash
+nvm use 24
+npm install
+npm run sync:wallet
+npm run sync:records
+npm run typecheck
+npm test
+npm run dev
+npm run deploy
+npx wrangler tail sms-wallet-webhook
+```
