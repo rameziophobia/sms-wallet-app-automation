@@ -496,6 +496,7 @@ async function main() {
   const unsupported = [];
   const unsupportedAmountCandidates = new Map();
   const routeMissing = [];
+  const routeMissingCandidates = new Map();
   const unmatched = [];
   const correlations = new Map();
 
@@ -583,6 +584,70 @@ async function main() {
     if (!route) {
       stats.routeMissing += 1;
       routeMissing.push({ sms, transaction });
+
+      const matches = findWalletRecordMatchesAcrossAccounts({
+        walletRecords,
+        transaction,
+      });
+
+      if (matches.length) {
+        const key = [
+          sms.sender,
+          transaction.parseRuleId,
+          transaction.cardLast4 || "",
+          transaction.currency,
+          upper(transaction.merchant || transaction.counterParty || ""),
+        ].join(" | ");
+        const group = routeMissingCandidates.get(key) || {
+          count: 0,
+          matchedCandidates: 0,
+          sender: sms.sender,
+          parseRuleId: transaction.parseRuleId,
+          cardLast4: transaction.cardLast4,
+          currency: transaction.currency,
+          merchant: transaction.merchant,
+          counterParty: transaction.counterParty,
+          accounts: new Map(),
+          categories: new Map(),
+          examples: [],
+        };
+
+        group.count += 1;
+        group.matchedCandidates += matches.length;
+
+        for (const record of matches) {
+          if (record.accountName) {
+            group.accounts.set(
+              record.accountName,
+              (group.accounts.get(record.accountName) || 0) + 1,
+            );
+          }
+
+          if (record.category?.name) {
+            group.categories.set(
+              record.category.name,
+              (group.categories.get(record.category.name) || 0) + 1,
+            );
+          }
+        }
+
+        if (group.examples.length < 3) {
+          group.examples.push({
+            amount: transaction.amount,
+            date: dateKey(transaction.recordDate),
+            matches: matches.slice(0, 3).map((record) => ({
+              account: record.accountName,
+              amount: recordAmount(record),
+              currency: recordCurrency(record),
+              category: record.category?.name,
+              counterParty: record.counterParty || null,
+            })),
+          });
+        }
+
+        routeMissingCandidates.set(key, group);
+      }
+
       continue;
     }
 
@@ -719,6 +784,22 @@ async function main() {
       counterParty: transaction.counterParty,
       date: dateKey(transaction.recordDate),
     })),
+    routeMissingCandidates: [...routeMissingCandidates.values()]
+      .map((value) => ({
+        count: value.count,
+        matchedCandidates: value.matchedCandidates,
+        sender: value.sender,
+        parseRuleId: value.parseRuleId,
+        cardLast4: value.cardLast4,
+        currency: value.currency,
+        merchant: value.merchant,
+        counterParty: value.counterParty,
+        accounts: [...value.accounts.entries()].sort((a, b) => b[1] - a[1]),
+        categories: [...value.categories.entries()].sort((a, b) => b[1] - a[1]),
+        examples: value.examples,
+      }))
+      .sort((a, b) => b.matchedCandidates - a.matchedCandidates)
+      .slice(0, 80),
     unmatchedSample: unmatched.slice(0, 60).map(({ sms, transaction, route }) => ({
       sender: sms.sender,
       parseRuleId: transaction.parseRuleId,
