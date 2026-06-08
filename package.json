@@ -8,6 +8,7 @@
     "deploy": "wrangler deploy",
     "sync:wallet": "node scripts/sync-wallet-settings.mjs",
     "sync:records": "node scripts/sync-wallet-records.mjs",
+    "analyze:correlations": "node scripts/analyze-sms-wallet-correlations.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
