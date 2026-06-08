@@ -2,5 +2,6 @@
 .dev.vars
 !.env.example
 data/temp/
+data/wallet/
 node_modules/
 .wrangler/
