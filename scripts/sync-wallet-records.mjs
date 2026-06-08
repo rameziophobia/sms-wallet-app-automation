@@ -9,39 +9,6 @@ const PAGE_LIMIT = 200;
 const OUTPUT_DIR = path.join(process.cwd(), "data", "temp", "wallet-records");
 const ACCOUNTS_FILE = path.join(process.cwd(), "data", "wallet", "accounts.json");
 
-const SELECTED_ACCOUNTS = [
-  {
-    name: "Credit",
-    id: "00000000-0000-4000-8000-900000000001",
-    fileName: "credit.json",
-  },
-  {
-    name: "HSBC",
-    id: "00000000-0000-4000-8000-900000000002",
-    fileName: "hsbc.json",
-  },
-  {
-    name: "HSBC Cash back",
-    id: "00000000-0000-4000-8000-900000000003",
-    fileName: "hsbc-cash-back.json",
-  },
-  {
-    name: "HSBC credit",
-    id: "00000000-0000-4000-8000-900000000004",
-    fileName: "hsbc-credit.json",
-  },
-  {
-    name: "HSBC USD",
-    id: "00000000-0000-4000-8000-900000000005",
-    fileName: "hsbc-usd.json",
-  },
-  {
-    name: "Savings",
-    id: "00000000-0000-4000-8000-900000000006",
-    fileName: "savings.json",
-  },
-];
-
 function parseEnvFile(content) {
   const values = {};
 
@@ -83,26 +50,113 @@ async function loadEnv() {
   };
 }
 
-async function validateSelectedAccounts() {
-  const snapshot = JSON.parse(await readFile(ACCOUNTS_FILE, "utf8"));
-  const accountsById = new Map(
-    (snapshot.items || []).map((account) => [account.id, account]),
-  );
+function parseList(value) {
+  return (value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
-  for (const selected of SELECTED_ACCOUNTS) {
-    const account = accountsById.get(selected.id);
+function slugify(value) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+async function resolveSelectedAccounts(env) {
+  const selectedNames = parseList(env.WALLET_RECORD_ACCOUNT_NAMES);
+  const selectedIds = parseList(env.WALLET_RECORD_ACCOUNT_IDS);
+
+  if (selectedNames.length === 0 && selectedIds.length === 0) {
+    throw new Error(
+      "No record-sync accounts configured. Set WALLET_RECORD_ACCOUNT_NAMES or WALLET_RECORD_ACCOUNT_IDS in .env.",
+    );
+  }
+
+  let snapshot;
+  try {
+    snapshot = JSON.parse(await readFile(ACCOUNTS_FILE, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      throw new Error(
+        "Missing data/wallet/accounts.json. Run npm run sync:wallet before npm run sync:records.",
+      );
+    }
+
+    throw error;
+  }
+
+  if (!Array.isArray(snapshot.items)) {
+    throw new Error("data/wallet/accounts.json did not include an items array.");
+  }
+
+  const accountsById = new Map(
+    snapshot.items.map((account) => [account.id, account]),
+  );
+  const accountsByName = new Map(
+    snapshot.items.map((account) => [account.name, account]),
+  );
+  const selectedAccounts = [];
+
+  for (const [index, id] of selectedIds.entries()) {
+    const account = accountsById.get(id);
 
     if (!account) {
       throw new Error(
-        `Selected account "${selected.name}" was not found in data/wallet/accounts.json.`,
+        `Selected account ID at WALLET_RECORD_ACCOUNT_IDS position ${index + 1} was not found in data/wallet/accounts.json.`,
       );
     }
 
-    if (account.name !== selected.name) {
+    if (selectedNames[index] && account.name !== selectedNames[index]) {
       throw new Error(
-        `Selected account ID ${selected.id} is named "${account.name}", expected "${selected.name}".`,
+        `Selected account ID ${id} is named "${account.name}", expected "${selectedNames[index]}".`,
       );
     }
+
+    selectedAccounts.push(account);
+  }
+
+  for (const name of selectedNames.slice(selectedIds.length)) {
+    const account = accountsByName.get(name);
+
+    if (!account) {
+      throw new Error(
+        `Selected account "${name}" was not found in data/wallet/accounts.json.`,
+      );
+    }
+
+    selectedAccounts.push(account);
+  }
+
+  const seenIds = new Set();
+  const seenFileNames = new Set();
+
+  return selectedAccounts.map((account) => {
+    if (seenIds.has(account.id)) {
+      throw new Error(`Duplicate selected account "${account.name}".`);
+    }
+
+    seenIds.add(account.id);
+    const fileName = `${slugify(account.name) || account.id}.json`;
+
+    if (seenFileNames.has(fileName)) {
+      throw new Error(`Selected accounts produce duplicate output file ${fileName}.`);
+    }
+
+    seenFileNames.add(fileName);
+
+    return {
+      name: account.name,
+      id: account.id,
+      fileName,
+    };
+  });
+}
+
+async function validateSelectedAccounts(selectedAccounts) {
+  if (selectedAccounts.length === 0) {
+    throw new Error("No record-sync accounts selected.");
   }
 }
 
@@ -289,13 +343,14 @@ async function main() {
     );
   }
 
-  await validateSelectedAccounts();
+  const selectedAccounts = await resolveSelectedAccounts(env);
+  await validateSelectedAccounts(selectedAccounts);
   await mkdir(OUTPUT_DIR, { recursive: true });
 
   const syncedAt = new Date().toISOString();
   const manifestEntries = [];
 
-  for (const account of SELECTED_ACCOUNTS) {
+  for (const account of selectedAccounts) {
     console.log(
       `Syncing ${RECORDS_ENDPOINT} for ${account.name} with limit=${PAGE_LIMIT}`,
     );
@@ -316,7 +371,7 @@ async function main() {
     syncedAt,
     baseUrl,
     startDate,
-    selectedAccounts: SELECTED_ACCOUNTS.map(({ name, id }) => ({ name, id })),
+    selectedAccounts: selectedAccounts.map(({ name, id }) => ({ name, id })),
     endpoints: manifestEntries,
   });
 

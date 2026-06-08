@@ -60,16 +60,16 @@ npm install
 
 This repo intentionally has two kinds of data:
 
-- `data/wallet/*.json` contains Wallet settings snapshots and is intended to be
-  committed in this project.
+- `data/wallet/*.json` contains Wallet settings snapshots. It is generated
+  locally, gitignored, and should not be committed in a public repo.
 - `data/temp/` contains private SMS backups and temporary transaction history.
   It is gitignored and should stay local.
 
 Do not commit `.env`, `.dev.vars`, SMS backup XML files, raw Wallet records, or
-anything under `data/temp/`.
+anything under `data/temp/` or `data/wallet/`.
 
-The sync scripts never print or write Wallet token values. Still, review changes
-before committing because Wallet settings can contain private metadata.
+The sync scripts never print or write Wallet token values. Still, treat
+generated Wallet settings as private metadata.
 
 ## Environment
 
@@ -97,7 +97,7 @@ Start by fetching your current Wallet configuration:
 npm run sync:wallet
 ```
 
-This writes committed snapshots under `data/wallet/`:
+This writes local snapshots under `data/wallet/`:
 
 ```txt
 accounts.json
@@ -121,7 +121,8 @@ To inspect counts without dumping private details:
 jq '.endpoints[] | {endpoint, status, count, requests}' data/wallet/sync-manifest.json
 ```
 
-Commit the settings snapshot when it is correct.
+Keep the settings snapshot local. It is used to fill in your private IDs in
+`config/sms-rules.json`.
 
 ## Step 2: Add Local SMS Backup
 
@@ -161,15 +162,12 @@ override it for a specific run:
 WALLET_RECORDS_START_DATE=2025-06-08 npm run sync:records
 ```
 
-The current temporary sync focuses on these accounts:
+Choose the accounts to sync in `.env` after `npm run sync:wallet`:
 
-```txt
-Credit
-HSBC
-HSBC Cash back
-HSBC credit
-HSBC USD
-Savings
+```env
+WALLET_RECORD_ACCOUNT_NAMES=Example Credit Card,Example Checking
+# or use exact Wallet IDs from data/wallet/accounts.json
+# WALLET_RECORD_ACCOUNT_IDS=00000000-0000-4000-8000-000000000101,00000000-0000-4000-8000-000000000102
 ```
 
 ## Step 4: Tune SMS Rules
@@ -203,14 +201,19 @@ Use the synced data together:
 - `data/temp/wallet-records/*.json` shows how records were historically entered.
 - `data/temp/*.xml` shows how the bank SMS messages are worded.
 
-Current behavior:
+The committed rules file is public-safe starter data. Before production, replace
+the fake account/category/label IDs in `references`, account route card endings,
+and merchant examples with values from your local synced Wallet and SMS data.
 
-- Bank-AlAhly messages route to Savings or Credit depending on the SMS pattern.
-- HSBC messages route to HSBC Cash back, HSBC credit, or HSBC USD depending on
-  the account/card/currency pattern.
-- Records default to the `Mi` label.
+Current starter behavior:
+
+- Bank-AlAhly-style messages route to example savings or credit accounts
+  depending on the SMS pattern.
+- HSBC-style messages route to example checking, rewards, credit, or USD
+  accounts depending on account/card/currency patterns.
+- Records default to the configured `Personal` label.
 - Grocery rules that are known to be shared, such as general groceries and
-  veggies/fruits, use the `Us` label instead.
+  veggies/fruits, use the configured `Shared` label instead.
 - If no categorization rule matches, the record can still be posted without a
   category.
 - Wallet notes are clamped to 255 characters before posting.
@@ -254,7 +257,7 @@ curl -X POST http://localhost:8787/sms-webhook \
     "event": "sms:received",
     "payload": {
       "sender": "HSBC",
-      "message": "Your Credit Card ending with *** 7777 has been used for EGP 135.00 on 07/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 65287.44",
+      "message": "Your Credit Card ending with *** 7777 has been used for EGP 12.34 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 9999.00",
       "receivedAt": "2026-06-07T10:42:36.321Z"
     }
   }'

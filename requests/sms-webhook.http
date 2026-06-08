@@ -1,11 +1,11 @@
 @baseUrl = https://sms-wallet-webhook.example.workers.dev
-# Preview/version URLs can point at older Worker code, so use the canonical URL
-# when testing newly deployed rules.
+# Replace @baseUrl with your deployed Worker URL.
+# Production requests require SMS Gate HMAC headers unless signature checks are disabled.
 
 ### Health check
 GET {{baseUrl}}/health
 
-### Ignored SMS: BanK-AlAhly OTP
+### Ignored SMS: OTP/security message
 POST {{baseUrl}}/sms-webhook
 Content-Type: application/json
 
@@ -13,15 +13,15 @@ Content-Type: application/json
   "event": "sms:received",
   "payload": {
     "sender": "BanK-AlAhly",
-    "message": "NBE OTP:837992.\nللبطاقة المنتهية برقم:(4444)",
-    "receivedAt": "2026-06-07T12:00:00.000Z"
+    "message": "NBE OTP:123456.\nللبطاقة المنتهية برقم:(4444)",
+    "receivedAt": "2026-06-05T10:00:00.000Z"
   }
 }
 
-### HSBC purchase: EXAMPLE COFFEE -> HSBC credit / Coffee / Mi
+### Card purchase: example coffee merchant
 # If production requires SMS Gate HMAC, add these headers with values generated
 # over the exact raw JSON body plus timestamp:
-# X-Timestamp: 1780848000000
+# X-Timestamp: 1780653600000
 # X-Signature: replace_with_hmac_sha256_hex
 POST {{baseUrl}}/sms-webhook
 Content-Type: application/json
@@ -30,27 +30,12 @@ Content-Type: application/json
   "event": "sms:received",
   "payload": {
     "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 7777 has been used for EGP 137 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 65287.00",
+    "message": "Your Credit Card ending with *** 7777 has been used for EGP 12.34 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 9999.00",
     "receivedAt": "2026-06-05T10:47:59.496Z"
   }
 }
 
-### BanK-AlAhly credit-card purchase: DEMO CAFE -> Credit / Coffee / Mi
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "BanK-AlAhly",
-    "message": "تم خصم 140 جم من بطاقة الائتمان رقم 1111 عند DEMO CAFE يوم 04-06 الساعة 10:49 المتاح 10000 جم للمزيد اتصل ب 19623.",
-    "receivedAt": "2026-06-04T10:49:37.520Z"
-  }
-}
-
-### Transactions from SMS backup on/after 2026-06-05
-
-### 2026-06-05+ transaction 01: HSBC 2026-06-05 09:31 UTC
+### Account transfer: example recipient
 POST {{baseUrl}}/sms-webhook
 Content-Type: application/json
 
@@ -58,163 +43,20 @@ Content-Type: application/json
   "event": "sms:received",
   "payload": {
     "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 7777 has been used for EGP 120.00 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 66017.44",
-    "receivedAt": "2026-06-05T09:31:30.216Z"
-  }
-}
-
-### 2026-06-05+ transaction 02: HSBC 2026-06-05 10:33 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your HSBC Account ********6666 was credited with IPN inward transfer for EGP 1,600.00 on 05-06-2026 13:32 from EXAMPLE SENDER with reference 589f282d. For further details, please contact HSBC call centre",
-    "receivedAt": "2026-06-05T10:33:04.872Z"
-  }
-}
-
-### 2026-06-05+ transaction 03: HSBC 2026-06-05 10:38 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your HSBC Account ********6666 was debited with IPN outward transfer for EGP 360.50 on 05-06-2026 13:37 to EXAMPLE RECIPIENT with reference c7c9c761. For further details, please contact HSBC call centre",
-    "receivedAt": "2026-06-05T10:38:14.643Z"
-  }
-}
-
-### 2026-06-05+ transaction 04: BanK-AlAhly 2026-06-05 12:35 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "BanK-AlAhly",
-    "message": "تم خصم 140 جم من بطاقة الائتمان رقم 1111  عند EXAMPLE RESTAURANT يوم 06-05 الساعة 15:35 .",
-    "receivedAt": "2026-06-05T12:35:44.699Z"
-  }
-}
-
-### 2026-06-05+ transaction 05: HSBC 2026-06-05 13:14 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 7777 has been used for EGP 25.00 on 05/06/2026 at EXAMPLE PARKING. Your available limit is EGP 65992.44",
-    "receivedAt": "2026-06-05T13:14:59.482Z"
-  }
-}
-
-### 2026-06-05+ transaction 06: BanK-AlAhly 2026-06-05 16:18 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "BanK-AlAhly",
-    "message": "تم خصم 165 جم من بطاقة الائتمان رقم 1111  عند EXAMPLE COFFEE يوم 06-05 الساعة 19:17.",
-    "receivedAt": "2026-06-05T16:18:24.729Z"
-  }
-}
-
-### 2026-06-05+ transaction 07: HSBC 2026-06-05 20:16 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 7777 has been used for EGP 570.00 on 05/06/2026 at UNMAPPED MERCHANT. Your available limit is EGP 65422.44",
-    "receivedAt": "2026-06-05T20:16:34.324Z"
-  }
-}
-
-### 2026-06-05+ transaction 08: HSBC 2026-06-05 20:30 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 5555 has been used for EGP 517.50 on 05/06/2026 at EXAMPLE PRODUCE. Your available limit is EGP 26145.43",
-    "receivedAt": "2026-06-05T20:30:46.817Z"
-  }
-}
-
-### 2026-06-05+ transaction 09: HSBC 2026-06-05 20:36 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 5555 has been used for EGP 290.80 on 05/06/2026 at EXAMPLE PRODUCE. Your available limit is EGP 25854.63",
-    "receivedAt": "2026-06-05T20:36:57.928Z"
-  }
-}
-
-### 2026-06-05+ transaction 10: BanK-AlAhly 2026-06-06 09:36 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "BanK-AlAhly",
-    "message": "تم خصم 2347.18 جم من بطاقة الائتمان رقم 1111  عند EXAMPLE TAKEOUT يوم 06-06 الساعة 12:35.",
-    "receivedAt": "2026-06-06T09:36:05.343Z"
-  }
-}
-
-### 2026-06-05+ transaction 11: HSBC 2026-06-06 15:52 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your HSBC Account ********6666 was debited with IPN outward transfer for EGP 166.50 on 06-06-2026 18:51 to EXAMPLE RECIPIENT with reference 30c8299d. For further details, please contact HSBC call centre",
-    "receivedAt": "2026-06-06T15:52:00.425Z"
-  }
-}
-
-### 2026-06-05+ transaction 12: HSBC 2026-06-06 19:32 UTC
-POST {{baseUrl}}/sms-webhook
-Content-Type: application/json
-
-{
-  "event": "sms:received",
-  "payload": {
-    "sender": "HSBC",
-    "message": "Your HSBC Account ********6666 was debited with IPN outward transfer for EGP 245.50 on 06-06-2026 22:29 to EXAMPLE RECIPIENT with reference 0fc4e5cc. For further details, please contact HSBC call centre",
+    "message": "Your HSBC Account ********6666 was debited with IPN outward transfer for EGP 24.50 on 06-06-2026 22:29 to EXAMPLE RECIPIENT with reference abc12345. For further details, please contact HSBC call centre",
     "receivedAt": "2026-06-06T19:32:45.249Z"
   }
 }
 
-### 2026-06-05+ transaction 13: HSBC 2026-06-07 09:42 UTC
+### Arabic credit-card purchase: example cafe merchant
 POST {{baseUrl}}/sms-webhook
 Content-Type: application/json
 
 {
   "event": "sms:received",
   "payload": {
-    "sender": "HSBC",
-    "message": "Your Credit Card ending with *** 7777 has been used for EGP 135.00 on 07/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 65287.44",
-    "receivedAt": "2026-06-07T09:42:36.321Z"
+    "sender": "BanK-AlAhly",
+    "message": "تم خصم 14 جم من بطاقة الائتمان رقم 1111 عند DEMO CAFE يوم 04-06 الساعة 10:49 المتاح 9999 جم للمزيد اتصل ب 19623.",
+    "receivedAt": "2026-06-04T10:49:37.520Z"
   }
 }
