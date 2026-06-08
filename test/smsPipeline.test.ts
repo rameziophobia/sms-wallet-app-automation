@@ -149,43 +149,22 @@ describe("rule-driven SMS parsing", () => {
     });
   });
 
-  it("parses HSBC PIN purchase messages and categorizes matched merchants", () => {
-    const sms: SmsMessage = {
-      sender: "HSBC",
-      message:
-        "Use PIN 123456 to pay EGP 82.00 at Uber with HSBC card ending 6538. Call the number on the card's back if you didn't do this transaction. T&C apply",
-      receivedAt: "2026-06-05T20:30:46.817Z",
-    };
-
-    const parsed = parseSms(sms);
-    const routed = routeAccount(sms, parsed);
-    const categorized = categorizeTransaction(sms, routed);
-    const record = buildWalletRecord(categorized);
-
-    expect(parsed).toMatchObject({
-      amount: 82,
-      currency: "EGP",
-      cardLast4: "6538",
-      merchant: "Uber",
-      direction: "expense",
-      paymentType: "credit_card",
-      parseRuleId: "hsbc-pin-card-purchase",
-    });
-    expect(routed.account.name).toBe("HSBC credit");
-    expect(categorized.category?.name).toBe("Uber");
-    expect(record).toMatchObject({
-      accountId: "5e4c5563-eac7-462a-92fd-716af1ff5b55",
-      amount: "-82.00",
-      categoryId: "cf2e0037-f6fb-4bf1-a032-d360761f8480",
-      labelIds: ["7d38000a-a023-401a-b306-4614cdcc0970"],
-    });
+  it("skips HSBC PIN authorization prompts", () => {
+    expect(() =>
+      parseSms({
+        sender: "HSBC",
+        message:
+          "Use PIN 123456 to pay EGP 82.00 at Uber with HSBC card ending 6538. Call the number on the card's back if you didn't do this transaction. T&C apply",
+        receivedAt: "2026-06-05T20:30:46.817Z",
+      }),
+    ).toThrow(/PIN\/3DS authorization prompts/);
   });
 
-  it("routes HSBC cashback card purchases only for EGP and leaves USD to the USD account", () => {
+  it("routes confirmed HSBC USD purchases to the USD account", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
       message:
-        "Use PIN 123456 to pay USD 12.95 at EXPRESSVPN.COM with HSBC card ending 3945. Call the number on the card's back if you didn't do this transaction. T&C apply",
+        "From HSBC: 22OCT24 EXPRESSVPN.COM Purchase from 3945-****-**** USD 12.95- Your available balance is USD 100.00",
       receivedAt: "2026-06-05T20:30:46.817Z",
     };
 
@@ -198,7 +177,9 @@ describe("rule-driven SMS parsing", () => {
       currency: "USD",
       cardLast4: "3945",
       merchant: "EXPRESSVPN.COM",
-      parseRuleId: "hsbc-pin-card-purchase",
+      direction: "expense",
+      paymentType: "credit_card",
+      parseRuleId: "hsbc-usd-card-purchase",
     });
     expect(routed.account.name).toBe("HSBC USD");
     expect(categorized.category?.name).toBe("Internet");
@@ -232,7 +213,7 @@ describe("rule-driven SMS parsing", () => {
     ).toThrow(/Security and login messages/);
   });
 
-  it("skips reminders, failed attempts, and zero-amount authorizations", () => {
+  it("skips reminders and failed attempts", () => {
     expect(() =>
       parseSms({
         sender: "BanK-AlAhly",
@@ -249,15 +230,6 @@ describe("rule-driven SMS parsing", () => {
         receivedAt: "2026-06-04T10:49:37.520Z",
       }),
     ).toThrow(/Declined card attempts/);
-
-    expect(() =>
-      parseSms({
-        sender: "HSBC",
-        message:
-          "Use PIN 123456 to pay EGP 0.00 at MBC FZ-LLC with HSBC card ending 6538. Call the number on the card's back if you didn't do this transaction. T&C apply",
-        receivedAt: "2026-06-04T10:49:37.520Z",
-      }),
-    ).toThrow(/Zero-amount card authorizations/);
   });
 });
 

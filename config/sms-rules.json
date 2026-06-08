@@ -233,22 +233,9 @@
       "reason": "Declined card attempts are not posted Wallet records."
     },
     {
-      "id": "ignore-zero-amount-card-authorizations",
+      "id": "ignore-hsbc-pin-authorizations",
       "enabled": true,
       "priority": 35,
-      "match": {
-        "senderEquals": "HSBC",
-        "bodyRegex": "Use PIN .* to pay [A-Z]{3}\\s*0(?:\\.0{1,2})?\\b"
-      },
-      "reason": "Zero-amount card authorizations are not Wallet transactions."
-    }
-  ],
-  "parseRules": [
-    {
-      "id": "hsbc-pin-card-purchase",
-      "enabled": true,
-      "priority": 95,
-      "description": "HSBC card purchase authorization message with PIN prompt.",
       "match": {
         "senderEquals": "HSBC",
         "bodyIncludes": [
@@ -257,27 +244,10 @@
           "with HSBC card ending"
         ]
       },
-      "transaction": {
-        "direction": "expense",
-        "paymentType": "credit_card",
-        "recordState": "cleared"
-      },
-      "extract": {
-        "regex": "Use PIN \\d+ to pay (?<currency>[A-Z]{3})\\s*(?<amount>(?!0+(?:\\.0{1,2})?\\b)[\\d,]+(?:\\.\\d{1,2})?) at (?<merchant>.+?) with HSBC card ending (?<cardLast4>\\d{4})",
-        "flags": "u",
-        "groups": {
-          "amount": "amount",
-          "currency": "currency",
-          "cardLast4": "cardLast4",
-          "merchant": "merchant"
-        }
-      },
-      "source": {
-        "kind": "wallet-record-correlation",
-        "details": "Derived from HSBC PIN purchase SMS patterns in local SMS backup.",
-        "confidence": "high"
-      }
-    },
+      "reason": "PIN/3DS authorization prompts are followed by confirmed purchase messages and should not create Wallet records."
+    }
+  ],
+  "parseRules": [
     {
       "id": "hsbc-egp-credit-card-purchase",
       "enabled": true,
