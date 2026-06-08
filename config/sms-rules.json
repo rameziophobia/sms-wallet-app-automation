@@ -60,6 +60,10 @@
         "id": "55ae65ce-73e9-44c7-bcc1-c12c0362b150",
         "name": "Charity"
       },
+      "certificateInterest": {
+        "id": "ecc312a8-abe9-4e15-bc50-2f528a22e72d",
+        "name": "Certificate Interest"
+      },
       "coffee": {
         "id": "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
         "name": "Coffee"
@@ -112,9 +116,17 @@
         "id": "7a402dd9-cdbd-4a8f-8757-d9564e053a3c",
         "name": "Work restaurant"
       },
+      "alcoholTobacco": {
+        "id": "5c5c177b-003c-8000-8000-000000000000",
+        "name": "Alcohol, tobacco"
+      },
       "outingFees": {
         "id": "5c5c177c-003c-8000-8000-000000000000",
         "name": "Outing Fees"
+      },
+      "subscriptions": {
+        "id": "f31b75c8-9ac7-4998-8c90-d6aeee9a1bc1",
+        "name": "Subscriptions"
       },
       "chocolate": {
         "id": "ff32ff1c-04ea-4736-8e3b-f64e721ad3ac",
@@ -180,7 +192,7 @@
           "BanK-AlAhly",
           "HSBC"
         ],
-        "bodyRegex": "(توعية|الاحتيال|benefits|airport lounges|T&Cs apply)"
+        "bodyRegex": "(توعية|الاحتيال|benefits|airport lounges|T&Cs apply|عرض الصيف)"
       },
       "reason": "Marketing and awareness messages are not Wallet transactions."
     },
@@ -190,10 +202,7 @@
       "priority": 31,
       "match": {
         "senderEquals": "BanK-AlAhly",
-        "bodyIncludes": [
-          "نشكركم علي سداد",
-          "لبطاقة رقم"
-        ]
+        "bodyRegex": "نشكركم\\s+(علي|على)\\s+سداد.*بطاقة"
       },
       "reason": "Credit-card payment confirmations are settlement notices, not merchant transactions."
     },
@@ -245,6 +254,36 @@
         ]
       },
       "reason": "PIN/3DS authorization prompts are followed by confirmed purchase messages and should not create Wallet records."
+    },
+    {
+      "id": "ignore-hsbc-card-admin",
+      "enabled": true,
+      "priority": 36,
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyRegex": "PIN has been Updated"
+      },
+      "reason": "Card and phone-banking administration messages are not Wallet transactions."
+    },
+    {
+      "id": "ignore-nbe-failed-transactions",
+      "enabled": true,
+      "priority": 37,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyRegex": "(ناسف لعدم إتمام المعاملة|بسبب عدم كفاية الرصيد)"
+      },
+      "reason": "Failed card attempts are not posted Wallet records."
+    },
+    {
+      "id": "ignore-nbe-digital-banking-admin",
+      "enabled": true,
+      "priority": 38,
+      "match": {
+        "senderEquals": "BanK-AlAhly",
+        "bodyRegex": "(Al Ahly Net/NBE Mobile account was logged into|login password has been changed|soft token|تم تفعيل حسابكم|issue Credit Card has been successfully entered|investment account has been placed|برجاء ايداع الحد الادنى)"
+      },
+      "reason": "NBE digital-banking administration messages are not Wallet transactions."
     }
   ],
   "parseRules": [
@@ -354,6 +393,40 @@
       }
     },
     {
+      "id": "hsbc-legacy-card-purchase",
+      "enabled": true,
+      "priority": 125,
+      "description": "Legacy HSBC card purchase: merchant appears before 'Purchase from'.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyIncludes": [
+          "Purchase from",
+          "Your available balance"
+        ]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "credit_card",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "From HSBC: (?<dateToken>\\d{2}[A-Z]{3}\\d{2})\\s+(?<merchant>.+?)\\s+Purchase from (?:\\d+-\\d+\\*+-)?(?<cardLast4>\\d{3,4})\\s+(?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)-",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "dateToken": "dateToken"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year unsupported SMS amount/date matches.",
+        "confidence": "high"
+      }
+    },
+    {
       "id": "hsbc-account-inward-transfer",
       "enabled": true,
       "priority": 130,
@@ -428,6 +501,74 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-legacy-account-transfer-out",
+      "enabled": true,
+      "priority": 140,
+      "description": "Legacy HSBC account transfer or ATM withdrawal debited from account.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyRegex": "(Internet Banking Transfer|Transfer|ATM Cash Withdrawal) from",
+        "bodyIncludes": [
+          "Your available balance"
+        ]
+      },
+      "transaction": {
+        "direction": "expense",
+        "paymentType": "transfer",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "From HSBC: (?<dateToken>\\d{2}[A-Z]{3}\\d{2})\\s+(?<merchant>Internet Banking Transfer|Transfer|ATM Cash Withdrawal) from (?:\\d+-\\d+\\*+-)?(?<cardLast4>\\d{3,4})\\s+(?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)-",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "dateToken": "dateToken"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year unsupported SMS amount/date matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "hsbc-legacy-account-transfer-in",
+      "enabled": true,
+      "priority": 145,
+      "description": "Legacy HSBC account transfer, deposit, or interest credited to account.",
+      "match": {
+        "senderEquals": "HSBC",
+        "bodyRegex": "(Phone Banking Transfer|Transfer|ATM Cash Deposit|Deposit Interest)",
+        "bodyIncludes": [
+          "Your available balance"
+        ]
+      },
+      "transaction": {
+        "direction": "income",
+        "paymentType": "transfer",
+        "recordState": "cleared"
+      },
+      "extract": {
+        "regex": "From HSBC: (?<dateToken>\\d{2}[A-Z]{3}\\d{2})\\s+(?<merchant>Phone Banking Transfer|Transfer|ATM Cash Deposit|Deposit Interest)(?: to)?\\s+(?:\\d+-\\d+\\*+-)?(?<cardLast4>\\d{3,4})\\s+(?<currency>[A-Z]{3})\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\+",
+        "flags": "i",
+        "groups": {
+          "amount": "amount",
+          "currency": "currency",
+          "cardLast4": "cardLast4",
+          "merchant": "merchant",
+          "dateToken": "dateToken"
+        }
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year unsupported SMS amount/date matches.",
         "confidence": "high"
       }
     },
@@ -680,7 +821,8 @@
       "match": {
         "senderEquals": "HSBC",
         "cardLast4In": [
-          "9001"
+          "9001",
+          "001"
         ],
         "currencyCodes": [
           "EGP"
@@ -923,7 +1065,8 @@
         "merchantContains": [
           "MAJID AL FUTTAIM CINEM",
           "GALAXYCINEMA",
-          "VOX CINEMAS"
+          "VOX CINEMAS",
+          "SEA CINEMA"
         ]
       },
       "assign": {
@@ -978,7 +1121,8 @@
       "priority": 247,
       "match": {
         "merchantContains": [
-          "TIE HOUSE"
+          "TIE HOUSE",
+          "MAX - CITY CENTER ALMAZA"
         ]
       },
       "assign": {
@@ -1110,6 +1254,33 @@
       }
     },
     {
+      "id": "merchant-alcohol-tobacco",
+      "enabled": true,
+      "priority": 252,
+      "match": {
+        "merchantContains": [
+          "PAYMOB-*GOLD DRIN"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c177b-003c-8000-8000-000000000000",
+          "name": "Alcohol, tobacco"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
       "id": "merchant-groceries",
       "enabled": true,
       "priority": 300,
@@ -1122,7 +1293,8 @@
           "FAWRYPF*OZONE",
           "NEGMET HELIOPOLIS",
           "ASWAK FATHALLA",
-          "GEIDEA*EL MAHLAWY"
+          "GEIDEA*EL MAHLAWY",
+          "METRO MARKET"
         ]
       },
       "assign": {
@@ -1396,6 +1568,33 @@
       }
     },
     {
+      "id": "merchant-subscriptions",
+      "enabled": true,
+      "priority": 610,
+      "match": {
+        "merchantContains": [
+          "GOOGLE ONE"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "f31b75c8-9ac7-4998-8c90-d6aeee9a1bc1",
+          "name": "Subscriptions"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
       "id": "merchant-bouldering",
       "enabled": true,
       "priority": 700,
@@ -1508,11 +1707,41 @@
       }
     },
     {
+      "id": "merchant-certificate-interest",
+      "enabled": true,
+      "priority": 1050,
+      "match": {
+        "merchantContains": [
+          "DEPOSIT INTEREST"
+        ],
+        "directionIn": [
+          "income"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "ecc312a8-abe9-4e15-bc50-2f528a22e72d",
+          "name": "Certificate Interest"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "wallet-record-correlation",
+        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
       "id": "merchant-transfer-inward-and-atm",
       "enabled": true,
       "priority": 1100,
       "match": {
-        "merchantRegex": "^(IPN INWARD TRANSFER|NBE ATM\\d+|VALU)$"
+        "merchantRegex": "^(IPN INWARD TRANSFER|IPN OUTWARD TRANSFER|INTERNET BANKING TRANSFER|PHONE BANKING TRANSFER|ATM CASH WITHDRAWAL|ATM CASH DEPOSIT|TRANSFER|NBE ATM\\d+|VALU|94 ABD EL AZIZ FAHMY SCAI|BRKA MAS|BRKA CAI|BM DR OLA THOQBA PHARMCYC|BM HEALTHY&TASTY BANFSG C|BM METRO HELIOPOLIS C|92 ABDEL HAMID BADAWY CAI)$"
       },
       "assign": {
         "category": {

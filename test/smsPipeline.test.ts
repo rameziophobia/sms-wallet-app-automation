@@ -128,6 +128,38 @@ describe("rule-driven SMS parsing", () => {
     expect(record.note).not.toContain("category");
   });
 
+  it("parses legacy HSBC account transfers", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "From HSBC: 09SEP24 Internet Banking Transfer from 001-551***-001 EGP 11274- Your available balance is EGP 1000",
+      receivedAt: "2024-09-09T10:00:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(parsed).toMatchObject({
+      amount: 11274,
+      currency: "EGP",
+      cardLast4: "001",
+      merchant: "Internet Banking Transfer",
+      direction: "expense",
+      paymentType: "transfer",
+      parseRuleId: "hsbc-legacy-account-transfer-out",
+    });
+    expect(routed.account.name).toBe("HSBC");
+    expect(categorized.category?.name).toBe("Transfer");
+    expect(record).toMatchObject({
+      accountId: "26eece85-5c2c-41b0-9aa5-7ffd4d514f24",
+      amount: "-11274.00",
+      paymentType: "transfer",
+      categoryId: "5c5c4e21-00c8-8000-8000-000000000000",
+    });
+  });
+
   it("labels veggies and fruit records as Us", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
@@ -145,6 +177,27 @@ describe("rule-driven SMS parsing", () => {
     expect(categorized.labels.map((label) => label.name)).toEqual(["Us"]);
     expect(record).toMatchObject({
       categoryId: "7369e8f9-145b-484c-a88c-4d355dee8ac2",
+      labelIds: ["798ed2c6-d314-40de-973b-3117eea7176c"],
+    });
+  });
+
+  it("labels grocery records as Us", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "Your Credit Card ending with *** 3945 has been used for EGP 500.49 on 24/11/2024 at METRO MARKET. Your available limit is EGP 26145.43",
+      receivedAt: "2024-11-24T20:30:46.817Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(categorized.category?.name).toBe("General groceries");
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Us"]);
+    expect(record).toMatchObject({
+      categoryId: "93d89f6a-d10e-4dff-8f1d-3f95cd3243a1",
       labelIds: ["798ed2c6-d314-40de-973b-3117eea7176c"],
     });
   });
