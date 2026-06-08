@@ -1785,31 +1785,6 @@
         "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
         "confidence": "high"
       }
-    },
-    {
-      "id": "merchant-transfer-inward-and-atm",
-      "enabled": true,
-      "priority": 1100,
-      "match": {
-        "merchantRegex": "^(IPN INWARD TRANSFER|IPN OUTWARD TRANSFER|INTERNET BANKING TRANSFER|PHONE BANKING TRANSFER|ATM CASH WITHDRAWAL|ATM CASH DEPOSIT|TRANSFER|NBE ATM\\d+|VALU|94 ABD EL AZIZ FAHMY SCAI|BRKA MAS|BRKA CAI|BM DR OLA THOQBA PHARMCYC|BM HEALTHY&TASTY BANFSG C|BM METRO HELIOPOLIS C|92 ABDEL HAMID BADAWY CAI)$"
-      },
-      "assign": {
-        "category": {
-          "id": "5c5c4e21-00c8-8000-8000-000000000000",
-          "name": "Transfer"
-        },
-        "labels": [
-          {
-            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
-            "name": "Mi"
-          }
-        ]
-      },
-      "source": {
-        "kind": "wallet-record-correlation",
-        "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
-        "confidence": "high"
-      }
     }
   ],
   "defaults": {

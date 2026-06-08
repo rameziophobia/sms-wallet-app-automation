@@ -211,13 +211,40 @@ describe("rule-driven SMS parsing", () => {
       parseRuleId: "hsbc-legacy-account-transfer-out",
     });
     expect(routed.account.name).toBe("HSBC");
-    expect(categorized.category?.name).toBe("Transfer");
+    expect(categorized.category).toBeUndefined();
     expect(record).toMatchObject({
       accountId: "26eece85-5c2c-41b0-9aa5-7ffd4d514f24",
       amount: "-11274.00",
       paymentType: "transfer",
-      categoryId: "5c5c4e21-00c8-8000-8000-000000000000",
     });
+    expect(record.categoryId).toBeUndefined();
+  });
+
+  it("does not post Wallet system Transfer category IDs", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "From HSBC: 09SEP24 Internet Banking Transfer from 001-551***-001 EGP 11274- Your available balance is EGP 1000",
+      receivedAt: "2024-09-09T10:00:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord({
+      ...categorized,
+      category: {
+        id: "5c5c4e21-00c8-8000-8000-000000000000",
+        name: "Transfer",
+      },
+    });
+
+    expect(record).toMatchObject({
+      accountId: "26eece85-5c2c-41b0-9aa5-7ffd4d514f24",
+      amount: "-11274.00",
+      paymentType: "transfer",
+    });
+    expect(record.categoryId).toBeUndefined();
   });
 
   it("labels veggies and fruit records as Us", () => {
