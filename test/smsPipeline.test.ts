@@ -206,6 +206,32 @@ describe("rule-driven SMS parsing", () => {
     expect(record.labelIds).toEqual(["7d38000a-a023-401a-b306-4614cdcc0970"]);
   });
 
+  it("parses BanK-AlAhly debit 'By Mobile payment' purchases to Savings", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message:
+        "تم خصم 29.00EGP من بطاقة الخصم المباشر رقم 2811 By Mobile payment عند AMAZON Prime EG يوم 08/06 الساعه 23:26 المتاح 5230.08 للمزيد إتصل ب 19623",
+      receivedAt: "2026-06-08T23:26:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const record = buildWalletRecord(categorizeTransaction(sms, routed));
+
+    expect(parsed).toMatchObject({
+      amount: 29,
+      currency: "EGP",
+      cardLast4: "2811",
+      merchant: "AMAZON Prime EG",
+      direction: "expense",
+      paymentType: "debit_card",
+      parseRuleId: "nbe-debit-card-purchase",
+      recordDate: "2026-06-08T23:26:00.000Z",
+    });
+    expect(routed.account.name).toBe("Savings");
+    expect(record.accountId).toBe("ba8b57e8-e119-492a-8583-056112af2e2c");
+  });
+
   it("routes old BanK-AlAhly 0220 instant transfers to NBE2", () => {
     const sms: SmsMessage = {
       sender: "BanK-AlAhly",
