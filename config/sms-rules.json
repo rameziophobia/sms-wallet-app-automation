@@ -595,14 +595,13 @@
         "recordState": "cleared"
       },
       "extract": {
-        "regex": "تم خصم\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)\\s+من\\s+(?:بطاقة الائتمان|بطاقة الخصم المباشر|البطاقه المنتهية برقم)\\s*(?:رقم)?\\s*(?<cardLast4>\\d{4})\\s+عند\\s+(?<merchant>.+?)\\s+يوم\\s+(?<day>\\d{2})[\\/-](?<month>\\d{2})",
+        "regex": "تم خصم\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)\\s+من\\s+(?:بطاقة الائتمان|بطاقة الخصم المباشر|البطاقه المنتهية برقم)\\s*(?:رقم)?\\s*(?<cardLast4>\\d{4})\\s+عند\\s+(?<merchant>.+?)\\s+يوم\\s+(?<numericDate>\\d{2}[\\/-]\\d{2})",
         "flags": "u",
         "groups": {
           "amount": "amount",
           "cardLast4": "cardLast4",
           "merchant": "merchant",
-          "day": "day",
-          "month": "month"
+          "numericDate": "numericDate"
         },
         "defaults": {
           "currency": "EGP"
@@ -633,14 +632,13 @@
         "recordState": "cleared"
       },
       "extract": {
-        "regex": "تم خصم\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)\\s+من\\s+(?:بطاقة الخصم المباشر|البطاقه المنتهية برقم)\\s*(?:رقم)?\\s*(?<cardLast4>\\d{4})\\s+عند\\s+(?<merchant>.+?)\\s+يوم\\s+(?<day>\\d{2})[\\/-](?<month>\\d{2})",
+        "regex": "تم خصم\\s*(?<amount>[\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)\\s+من\\s+(?:بطاقة الخصم المباشر|البطاقه المنتهية برقم)\\s*(?:رقم)?\\s*(?<cardLast4>\\d{4})\\s+عند\\s+(?<merchant>.+?)\\s+يوم\\s+(?<numericDate>\\d{2}[\\/-]\\d{2})",
         "flags": "u",
         "groups": {
           "amount": "amount",
           "cardLast4": "cardLast4",
           "merchant": "merchant",
-          "day": "day",
-          "month": "month"
+          "numericDate": "numericDate"
         },
         "defaults": {
           "currency": "EGP"

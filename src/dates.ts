@@ -27,10 +27,33 @@ export function deriveRecordDate(
     month?: string | undefined;
     year?: string | undefined;
     dateToken?: string | undefined;
+    numericDate?: string | undefined;
   },
   receivedAt?: string,
 ): string {
   const receivedDate = safeDateFromReceivedAt(receivedAt);
+
+  // NBE encodes the date order via the separator: "DD/MM" (slash) vs "MM-DD" (dash).
+  if (groups.numericDate) {
+    const [, first, separator, second] =
+      groups.numericDate.match(/^(\d{2})([\/-])(\d{2})$/) ?? [];
+    if (!first || !separator || !second) {
+      throw new Error(`Unrecognized NBE date token: ${groups.numericDate}`);
+    }
+    const day = separator === "/" ? Number(first) : Number(second);
+    const month = separator === "/" ? Number(second) : Number(first);
+    const year = groups.year ? Number(groups.year) : receivedDate.getUTCFullYear();
+    return new Date(
+      Date.UTC(
+        year,
+        month - 1,
+        day,
+        receivedDate.getUTCHours(),
+        receivedDate.getUTCMinutes(),
+        receivedDate.getUTCSeconds(),
+      ),
+    ).toISOString();
+  }
 
   if (groups.dateToken) {
     const match = groups.dateToken.match(/^(\d{2})([A-Z]{3})(\d{2})$/i);

@@ -87,6 +87,7 @@ export function parseSms(sms: SmsMessage): ParsedTransaction {
           month: readGroup(groups, rule.extract.groups.month),
           year: readGroup(groups, rule.extract.groups.year),
           dateToken: readGroup(groups, rule.extract.groups.dateToken),
+          numericDate: readGroup(groups, rule.extract.groups.numericDate),
         },
         sms.receivedAt,
       ),

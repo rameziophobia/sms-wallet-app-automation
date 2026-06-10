@@ -94,6 +94,49 @@ describe("rule-driven SMS parsing", () => {
     expect(categorized.category?.name).toBe("Coffee");
   });
 
+  it("reads dash-separated BanK-AlAhly dates as MM-DD", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message:
+        "تم خصم 400 جم من بطاقة الائتمان رقم 3432  عند KFC ECOMMERCE يوم 06-09 الساعة 17:56 المتاح 2693.82 جم للمزيد اتصل ب 19623.",
+      receivedAt: "2026-06-09T17:56:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+
+    expect(parsed).toMatchObject({
+      amount: 400,
+      cardLast4: "3432",
+      merchant: "KFC ECOMMERCE",
+      parseRuleId: "nbe-credit-card-purchase",
+      recordDate: "2026-06-09T17:56:00.000Z",
+    });
+    expect(routed.account.name).toBe("Credit");
+    expect(categorized.category?.name).toBe("Eat out");
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Mi"]);
+  });
+
+  it("reads slash-separated BanK-AlAhly dates as DD/MM", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message:
+        "تم خصم 33.85EGP من البطاقه المنتهية برقم 7902 عند PAYPAL *EARTHVERSIO يوم 30/12 الساعه 08:28 المتاح 2000.84 جم للمزيد",
+      receivedAt: "2024-12-30T08:28:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+
+    expect(parsed).toMatchObject({
+      amount: 33.85,
+      cardLast4: "7902",
+      merchant: "PAYPAL *EARTHVERSIO",
+      parseRuleId: "nbe-debit-card-purchase",
+      recordDate: "2024-12-30T08:28:00.000Z",
+    });
+  });
+
   it("routes old BanK-AlAhly 0220 instant transfers to NBE2", () => {
     const sms: SmsMessage = {
       sender: "BanK-AlAhly",

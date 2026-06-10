@@ -315,6 +315,9 @@
                 "dateToken": {
                   "type": "string"
                 },
+                "numericDate": {
+                  "type": "string"
+                },
                 "counterParty": {
                   "type": "string"
                 }

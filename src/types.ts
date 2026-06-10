@@ -117,6 +117,7 @@ export type ParseRule = {
       month?: string;
       year?: string;
       dateToken?: string;
+      numericDate?: string;
       counterParty?: string;
     };
     defaults?: Record<string, string>;
