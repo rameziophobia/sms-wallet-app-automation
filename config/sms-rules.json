@@ -147,6 +147,10 @@
       "outing": {
         "id": "404a21c0-e18f-4a4a-84c2-f9e02c6f29b0",
         "name": "Outing"
+      },
+      "onlineShopping": {
+        "id": "5c5c07d8-0014-8000-8000-000000000000",
+        "name": "Online shopping"
       }
     },
     "labels": {
@@ -1325,6 +1329,33 @@
       "source": {
         "kind": "wallet-record-correlation",
         "details": "Derived from four-year SMS-to-Wallet amount/date/account matches.",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "merchant-online-shopping",
+      "enabled": true,
+      "priority": 253,
+      "match": {
+        "merchantContains": [
+          "TEMU"
+        ]
+      },
+      "assign": {
+        "category": {
+          "id": "5c5c07d8-0014-8000-8000-000000000000",
+          "name": "Online shopping"
+        },
+        "labels": [
+          {
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
+          }
+        ]
+      },
+      "source": {
+        "kind": "manual",
+        "details": "User-created Online shopping category (system Stationery & tools renamed in app); Temu.com purchases.",
         "confidence": "high"
       }
     },

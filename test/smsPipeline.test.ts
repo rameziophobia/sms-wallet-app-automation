@@ -179,6 +179,33 @@ describe("rule-driven SMS parsing", () => {
     ).toBeLessThanOrEqual(255);
   });
 
+  it("categorizes Temu purchases as Online shopping", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "Your Credit Card ending with *** 6538 has been used for EGP 390.05 on 10/06/2026 at Temu.com. Your available limit is EGP 57050.17",
+      receivedAt: "2026-06-10T08:00:00.000Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(parsed).toMatchObject({
+      amount: 390.05,
+      currency: "EGP",
+      cardLast4: "6538",
+      merchant: "Temu.com",
+      parseRuleId: "hsbc-egp-credit-card-purchase",
+    });
+    expect(routed.account.name).toBe("HSBC credit");
+    expect(categorized.category?.name).toBe("Online shopping");
+    expect(categorized.categorizationRuleId).toBe("merchant-online-shopping");
+    expect(record.categoryId).toBe("5c5c07d8-0014-8000-8000-000000000000");
+    expect(record.labelIds).toEqual(["7d38000a-a023-401a-b306-4614cdcc0970"]);
+  });
+
   it("routes old BanK-AlAhly 0220 instant transfers to NBE2", () => {
     const sms: SmsMessage = {
       sender: "BanK-AlAhly",
