@@ -137,6 +137,48 @@ describe("rule-driven SMS parsing", () => {
     });
   });
 
+  it("keeps the Wallet note within 255 UTF-8 bytes for Arabic SMS", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message:
+        "تم خصم 400 جم من بطاقة الائتمان رقم 3432  عند KFC ECOMMERCE يوم 06-09 الساعة 17:56 المتاح 2693.82 جم للمزيد اتصل ب 19623.",
+      receivedAt: "2026-06-09T17:56:00.000Z",
+    };
+
+    const record = buildWalletRecord(
+      categorizeTransaction(sms, routeAccount(sms, parseSms(sms))),
+    );
+
+    const noteBytes = new TextEncoder().encode(record.note ?? "").length;
+    expect(noteBytes).toBeLessThanOrEqual(255);
+    // Boilerplate is stripped, structured head/tail survive.
+    expect(record.note).toContain("KFC ECOMMERCE");
+    expect(record.note).toContain("parse nbe-credit-card-purchase");
+    expect(record.note).toContain("route nbe-credit-card-to-credit");
+    expect(record.note).not.toContain("للمزيد");
+  });
+
+  it("clips very long Arabic merchant notes to 255 UTF-8 bytes", () => {
+    const sms: SmsMessage = {
+      sender: "BanK-AlAhly",
+      message: `تم خصم 400 جم من بطاقة الائتمان رقم 3432 عند ${"محل".repeat(
+        120,
+      )} يوم 06-09 الساعة 17:56 المتاح 2693.82 جم للمزيد اتصل ب 19623.`,
+      receivedAt: "2026-06-09T17:56:00.000Z",
+    };
+
+    const record = buildWalletRecord(
+      categorizeTransaction(sms, routeAccount(sms, parseSms(sms))),
+    );
+
+    expect(new TextEncoder().encode(record.note ?? "").length).toBeLessThanOrEqual(
+      255,
+    );
+    expect(
+      new TextEncoder().encode(record.counterParty ?? "").length,
+    ).toBeLessThanOrEqual(255);
+  });
+
   it("routes old BanK-AlAhly 0220 instant transfers to NBE2", () => {
     const sms: SmsMessage = {
       sender: "BanK-AlAhly",
