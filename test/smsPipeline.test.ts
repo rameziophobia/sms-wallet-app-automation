@@ -27,8 +27,29 @@ function webhookPayload(sms: SmsMessage): string {
       sender: sms.sender,
       message: sms.message,
       receivedAt: sms.receivedAt,
+      messageId: sms.messageId,
     },
   });
+}
+
+function createMemoryKv() {
+  const entries = new Map<string, string>();
+  const get = vi.fn(async (key: string) => entries.get(key) ?? null);
+  const put = vi.fn(async (key: string, value: string, _options?: unknown) => {
+    entries.set(key, value);
+  });
+  const deleteKey = vi.fn(async (key: string) => {
+    entries.delete(key);
+  });
+
+  return {
+    kv: {
+      get,
+      put,
+      delete: deleteKey,
+    } as unknown as KVNamespace,
+    put,
+  };
 }
 
 describe("SMS payload normalization", () => {
@@ -581,5 +602,79 @@ describe("Worker webhook", () => {
 
     expect(response.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("does not post the same SMS twice when delivery IDs differ", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ records: [{ id: "wallet-record-id" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { kv } = createMemoryKv();
+    const env = {
+      WALLET_API_BASE: "https://wallet.test",
+      WALLET_API_TOKEN: "token",
+      IDEMPOTENCY: kv,
+    } satisfies Env;
+
+    const firstResponse = await handleRequest(
+      new Request("https://worker.test/sms-webhook", {
+        method: "POST",
+        body: webhookPayload({
+          ...hsbcSecondCupSms,
+          messageId: "android-inbox-id-1",
+        }),
+      }),
+      env,
+    );
+    const secondResponse = await handleRequest(
+      new Request("https://worker.test/sms-webhook", {
+        method: "POST",
+        body: webhookPayload({
+          ...hsbcSecondCupSms,
+          messageId: "sms-gate-id-2",
+        }),
+      }),
+      env,
+    );
+
+    expect(firstResponse.status).toBe(200);
+    expect(secondResponse.status).toBe(200);
+    await expect(firstResponse.json()).resolves.toMatchObject({
+      status: "posted",
+    });
+    await expect(secondResponse.json()).resolves.toMatchObject({
+      status: "duplicate",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("keeps posted idempotency markers for one month by default", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ records: [{ id: "wallet-record-id" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { kv, put } = createMemoryKv();
+
+    await handleRequest(
+      new Request("https://worker.test/sms-webhook", {
+        method: "POST",
+        body: webhookPayload(hsbcSecondCupSms),
+      }),
+      {
+        WALLET_API_BASE: "https://wallet.test",
+        WALLET_API_TOKEN: "token",
+        IDEMPOTENCY: kv,
+      } satisfies Env,
+    );
+
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put.mock.calls[0]?.[2]).toMatchObject({ expirationTtl: 600 });
+    expect(put.mock.calls[1]?.[2]).toMatchObject({ expirationTtl: 2592000 });
   });
 });

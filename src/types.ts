@@ -5,6 +5,7 @@ export type Env = {
   SMS_GATE_SIGNING_KEY?: string;
   REQUIRE_SMS_GATE_SIGNATURE?: string;
   IDEMPOTENCY_TTL_SECONDS?: string;
+  IDEMPOTENCY_PROCESSING_TTL_SECONDS?: string;
   IDEMPOTENCY?: KVNamespace;
 };
 

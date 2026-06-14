@@ -5,7 +5,8 @@ compatibility_date = "2026-06-07"
 [vars]
 WALLET_API_BASE = "https://rest.budgetbakers.com/wallet"
 REQUIRE_SMS_GATE_SIGNATURE = "true"
-IDEMPOTENCY_TTL_SECONDS = "604800"
+IDEMPOTENCY_TTL_SECONDS = "2592000"
+IDEMPOTENCY_PROCESSING_TTL_SECONDS = "600"
 
 [[kv_namespaces]]
 binding = "IDEMPOTENCY"
