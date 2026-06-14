@@ -4,109 +4,111 @@
   "metadata": {
     "createdAt": "2026-06-07T00:00:00.000Z",
     "sources": [
-      "local Wallet settings snapshot (not committed)",
-      "local SMS backup export (not committed)",
-      "local temporary Wallet record sync (not committed)"
+      "data/wallet/accounts.json",
+      "data/wallet/categories.json",
+      "data/wallet/labels.json",
+      "data/temp/wallet-records/*.json",
+      "data/temp/sms-20260607161751.xml"
     ],
     "notes": [
       "This is the app's custom rules schema, not the SMS Gate webhook schema.",
-      "This committed rules file is public-safe starter data; replace fake IDs and sample routes with local Wallet values after syncing settings.",
-      "Rules are evaluated by ascending priority; first account route match wins, while categorization uses the first enabled matching merchant rule."
+      "Account routing and merchant categorization were seeded from SMS backup patterns correlated with Wallet records synced from 2024-12-07 onward.",
+      "Rules are evaluated by ascending priority; first account route match wins, while categorization should use the first enabled matching merchant rule."
     ]
   },
   "references": {
     "accounts": {
       "credit": {
-        "id": "00000000-0000-4000-8000-000000000101",
-        "name": "Example Credit Card"
+        "id": "f7583096-d7d4-4324-bade-2a637d2893a4",
+        "name": "Credit"
       },
       "hsbc": {
-        "id": "00000000-0000-4000-8000-000000000102",
-        "name": "Example Checking"
+        "id": "26eece85-5c2c-41b0-9aa5-7ffd4d514f24",
+        "name": "HSBC"
       },
       "hsbcCashBack": {
-        "id": "00000000-0000-4000-8000-000000000103",
-        "name": "Example Rewards Card"
+        "id": "d6739a81-4187-43a9-bf30-4160c26d0de4",
+        "name": "HSBC Cash back"
       },
       "hsbcCredit": {
-        "id": "00000000-0000-4000-8000-000000000104",
-        "name": "Example Primary Credit Card"
+        "id": "5e4c5563-eac7-462a-92fd-716af1ff5b55",
+        "name": "HSBC credit"
       },
       "hsbcUsd": {
-        "id": "00000000-0000-4000-8000-000000000105",
-        "name": "Example USD Card"
+        "id": "18757002-51ba-4933-969c-af1efc1157c1",
+        "name": "HSBC USD"
       },
       "savings": {
-        "id": "00000000-0000-4000-8000-000000000106",
-        "name": "Example Savings"
+        "id": "ba8b57e8-e119-492a-8583-056112af2e2c",
+        "name": "Savings"
       }
     },
     "categories": {
       "books": {
-        "id": "00000000-0000-4000-8000-000000000201",
+        "id": "9dbb72ca-a52d-49f3-ac3c-25a1c3b1939b",
         "name": "Books"
       },
       "booksAudioSubscription": {
-        "id": "00000000-0000-4000-8000-000000000202",
-        "name": "Books and audio"
+        "id": "5c5c1777-003c-8000-8000-000000000000",
+        "name": "Books, audio, subscription"
       },
       "bouldering": {
-        "id": "00000000-0000-4000-8000-000000000203",
-        "name": "Fitness hobby"
+        "id": "6a96a449-0e33-4acf-af47-a287e009039e",
+        "name": "Bouldering"
       },
       "charity": {
-        "id": "00000000-0000-4000-8000-000000000204",
+        "id": "55ae65ce-73e9-44c7-bcc1-c12c0362b150",
         "name": "Charity"
       },
       "coffee": {
-        "id": "00000000-0000-4000-8000-000000000205",
+        "id": "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
         "name": "Coffee"
       },
       "creditCashBack": {
-        "id": "00000000-0000-4000-8000-000000000206",
-        "name": "Card rewards"
+        "id": "39fcfd35-2692-41d0-9c71-c69d25152535",
+        "name": "Credit cash back"
       },
       "drugstore": {
-        "id": "00000000-0000-4000-8000-000000000207",
+        "id": "5c5c07db-0014-8000-8000-000000000000",
         "name": "Drugstore"
       },
       "eatOut": {
-        "id": "00000000-0000-4000-8000-000000000208",
+        "id": "1ab016da-658a-4d9c-856e-d3dddf29767b",
         "name": "Eat out"
       },
       "fuel": {
-        "id": "00000000-0000-4000-8000-000000000209",
+        "id": "5c5c1388-0032-8000-8000-000000000000",
         "name": "Fuel"
       },
       "generalGroceries": {
-        "id": "00000000-0000-4000-8000-000000000210",
+        "id": "93d89f6a-d10e-4dff-8f1d-3f95cd3243a1",
         "name": "General groceries"
       },
       "giftsJoy": {
-        "id": "00000000-0000-4000-8000-000000000211",
-        "name": "Gifts and joy"
+        "id": "5c5c07d7-0014-8000-8000-000000000000",
+        "name": "Gifts & joy"
       },
       "internet": {
-        "id": "00000000-0000-4000-8000-000000000212",
+        "id": "5c5c1b5a-0046-8000-8000-000000000000",
         "name": "Internet"
       },
       "parking": {
-        "id": "00000000-0000-4000-8000-000000000213",
-        "name": "Parking"
+        "id": "b59ecaa8-4e1c-4cde-889d-05a10a93fe8c",
+        "name": "Parkingg"
       },
       "veggiesFruits": {
-        "id": "00000000-0000-4000-8000-000000000214",
-        "name": "Veggies and fruits"
+        "id": "7369e8f9-145b-484c-a88c-4d355dee8ac2",
+        "name": "Veggies, fruits"
       }
     },
     "labels": {
       "mi": {
-        "id": "00000000-0000-4000-8000-000000000301",
-        "name": "Personal"
+        "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+        "name": "Mi"
       },
       "us": {
-        "id": "00000000-0000-4000-8000-000000000302",
-        "name": "Shared"
+        "id": "798ed2c6-d314-40de-973b-3117eea7176c",
+        "name": "Us"
       }
     }
   },
@@ -183,9 +185,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -217,9 +219,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -252,9 +254,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -291,9 +293,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -330,9 +332,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -368,9 +370,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -406,9 +408,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -442,9 +444,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -478,9 +480,9 @@
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     }
   ],
@@ -495,18 +497,18 @@
           "بطاقة الائتمان"
         ],
         "cardLast4In": [
-          "1111",
-          "2222"
+          "3432",
+          "0383"
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000101",
-        "name": "Example Credit Card"
+        "id": "f7583096-d7d4-4324-bade-2a637d2893a4",
+        "name": "Credit"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -517,41 +519,41 @@
         "senderEquals": "BanK-AlAhly",
         "bodyRegex": "(بطاقة الخصم المباشر|البطاقه المنتهية برقم)",
         "cardLast4In": [
-          "3333",
-          "4444"
+          "2811",
+          "7902"
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000106",
-        "name": "Example Savings"
+        "id": "ba8b57e8-e119-492a-8583-056112af2e2c",
+        "name": "Savings"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
-      "id": "nbe-example-account-to-savings",
+      "id": "nbe-account-0160-to-savings",
       "enabled": true,
       "priority": 120,
       "match": {
         "senderEquals": "BanK-AlAhly",
         "bodyIncludes": [
-          "حسابكم رقم 3333"
+          "حسابكم رقم 0160"
         ],
         "cardLast4In": [
-          "3333"
+          "0160"
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000106",
-        "name": "Example Savings"
+        "id": "ba8b57e8-e119-492a-8583-056112af2e2c",
+        "name": "Savings"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -561,40 +563,40 @@
       "match": {
         "senderEquals": "HSBC",
         "cardLast4In": [
-          "5555"
+          "3945"
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000103",
-        "name": "Example Rewards Card"
+        "id": "d6739a81-4187-43a9-bf30-4160c26d0de4",
+        "name": "HSBC Cash back"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
-      "id": "hsbc-example-account-to-checking",
+      "id": "hsbc-account-9001-to-hsbc",
       "enabled": true,
       "priority": 205,
       "match": {
         "senderEquals": "HSBC",
         "cardLast4In": [
-          "6666"
+          "9001"
         ],
         "currencyCodes": [
           "EGP"
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000102",
-        "name": "Example Checking"
+        "id": "26eece85-5c2c-41b0-9aa5-7ffd4d514f24",
+        "name": "HSBC"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -608,13 +610,13 @@
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000105",
-        "name": "Example USD Card"
+        "id": "18757002-51ba-4933-969c-af1efc1157c1",
+        "name": "HSBC USD"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -624,20 +626,20 @@
       "match": {
         "senderEquals": "HSBC",
         "cardLast4In": [
-          "7777"
+          "6538"
         ],
         "currencyCodes": [
           "EGP"
         ]
       },
       "account": {
-        "id": "00000000-0000-4000-8000-000000000104",
-        "name": "Example Primary Credit Card"
+        "id": "5e4c5563-eac7-462a-92fd-716af1ff5b55",
+        "name": "HSBC credit"
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     }
   ],
@@ -648,25 +650,25 @@
       "priority": 100,
       "match": {
         "merchantContains": [
-          "EXAMPLE COFFEE"
+          "SECOND CUP"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000205",
+          "id": "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
           "name": "Coffee"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -675,26 +677,28 @@
       "priority": 110,
       "match": {
         "merchantContains": [
-          "DEMO CAFE",
-          "SAMPLE CAFE"
+          "COSTA CAFE",
+          "CARIBOU CAFE",
+          "929 NINE TWO NINE",
+          "CILANTRO"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000205",
+          "id": "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
           "name": "Coffee"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -703,26 +707,33 @@
       "priority": 200,
       "match": {
         "merchantContains": [
-          "EXAMPLE RESTAURANT",
-          "SAMPLE TAKEOUT"
+          "TALABAT",
+          "MCDONALDS",
+          "CHICKIN WORX",
+          "GEIDEA*KUFTA REST",
+          "BAZOOKA",
+          "KASHIER*DONYA GAMBRY",
+          "KFC",
+          "BBQ PRO",
+          "EL RAHMANY"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000208",
+          "id": "1ab016da-658a-4d9c-856e-d3dddf29767b",
           "name": "Eat out"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -731,26 +742,32 @@
       "priority": 300,
       "match": {
         "merchantContains": [
-          "EXAMPLE GROCERY",
-          "SAMPLE MARKET"
+          "BREADFAST",
+          "EL BARAKA",
+          "MODERN MARKET",
+          "AMANALNADABLAST",
+          "FAWRYPF*OZONE",
+          "NEGMET HELIOPOLIS",
+          "ASWAK FATHALLA",
+          "GEIDEA*EL MAHLAWY"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000210",
+          "id": "93d89f6a-d10e-4dff-8f1d-3f95cd3243a1",
           "name": "General groceries"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000302",
-            "name": "Shared"
+            "id": "798ed2c6-d314-40de-973b-3117eea7176c",
+            "name": "Us"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -759,26 +776,26 @@
       "priority": 350,
       "match": {
         "merchantContains": [
-          "EXAMPLE PRODUCE",
-          "SAMPLE FRUIT"
+          "MALL AL BARAKA",
+          "TABARK"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000214",
-          "name": "Veggies and fruits"
+          "id": "7369e8f9-145b-484c-a88c-4d355dee8ac2",
+          "name": "Veggies, fruits"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000302",
-            "name": "Shared"
+            "id": "798ed2c6-d314-40de-973b-3117eea7176c",
+            "name": "Us"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -787,19 +804,23 @@
       "priority": 360,
       "match": {
         "merchantContains": [
-          "EXAMPLE PHARMACY"
+          "PAYMOB-*OLA ELTH",
+          "GEIDEAE*DR MINA MEDHAT",
+          "DR.SAMEH NABIL PHARMAC",
+          "ELEZABY",
+          "EL EZABY"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000207",
+          "id": "5c5c07db-0014-8000-8000-000000000000",
           "name": "Drugstore"
         }
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -808,25 +829,27 @@
       "priority": 400,
       "match": {
         "merchantContains": [
-          "EXAMPLE INTERNET"
+          "VODAFONE TOP UP APP",
+          "ORANGE - HOME INTERNET",
+          "MY FAWRY"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000212",
+          "id": "5c5c1b5a-0046-8000-8000-000000000000",
           "name": "Internet"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -835,25 +858,29 @@
       "priority": 500,
       "match": {
         "merchantContains": [
-          "EXAMPLE FUEL"
+          "ENI GASTEC",
+          "OLA ENERGY",
+          "CHILLOUT",
+          "CHILL OUT",
+          "MOBIL NEW NARGIS"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000209",
+          "id": "5c5c1388-0032-8000-8000-000000000000",
           "name": "Fuel"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -862,26 +889,26 @@
       "priority": 600,
       "match": {
         "merchantContains": [
-          "EXAMPLE BOOKS",
-          "EXAMPLE AUDIO"
+          "AUDIBLE",
+          "AMAZON"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000202",
-          "name": "Books and audio"
+          "id": "5c5c1777-003c-8000-8000-000000000000",
+          "name": "Books, audio, subscription"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000302",
-            "name": "Shared"
+            "id": "798ed2c6-d314-40de-973b-3117eea7176c",
+            "name": "Us"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -890,25 +917,25 @@
       "priority": 700,
       "match": {
         "merchantContains": [
-          "EXAMPLE FITNESS"
+          "PAYMOBASCENT SP"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000203",
-          "name": "Fitness hobby"
+          "id": "6a96a449-0e33-4acf-af47-a287e009039e",
+          "name": "Bouldering"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -917,25 +944,25 @@
       "priority": 800,
       "match": {
         "merchantContains": [
-          "EXAMPLE CHARITY"
+          "MYF IN EGYPT"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000204",
+          "id": "55ae65ce-73e9-44c7-bcc1-c12c0362b150",
           "name": "Charity"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -944,25 +971,26 @@
       "priority": 900,
       "match": {
         "merchantContains": [
-          "EXAMPLE PARKING"
+          "PAYMOB-*TWO R",
+          "GEIDEAE*TRAFFIC"
         ]
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000213",
-          "name": "Parking"
+          "id": "b59ecaa8-4e1c-4cde-889d-05a10a93fe8c",
+          "name": "Parkingg"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     },
     {
@@ -979,27 +1007,27 @@
       },
       "assign": {
         "category": {
-          "id": "00000000-0000-4000-8000-000000000206",
-          "name": "Card rewards"
+          "id": "39fcfd35-2692-41d0-9c71-c69d25152535",
+          "name": "Credit cash back"
         },
         "labels": [
           {
-            "id": "00000000-0000-4000-8000-000000000301",
-            "name": "Personal"
+            "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+            "name": "Mi"
           }
         ]
       },
       "source": {
-        "kind": "manual",
-        "details": "Public-safe example rule. Replace with local evidence before production use.",
-        "confidence": "medium"
+        "kind": "wallet-record-correlation",
+        "details": "Restored private local rules from synced Wallet settings, local Wallet record history, and local SMS backup.",
+        "confidence": "high"
       }
     }
   ],
   "defaults": {
     "defaultLabel": {
-      "id": "00000000-0000-4000-8000-000000000301",
-      "name": "Personal"
+      "id": "7d38000a-a023-401a-b306-4614cdcc0970",
+      "name": "Mi"
     }
   }
 }

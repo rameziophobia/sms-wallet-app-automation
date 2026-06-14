@@ -9,14 +9,14 @@ import { buildWalletRecord } from "../src/wallet";
 const hsbcSecondCupSms: SmsMessage = {
   sender: "HSBC",
   message:
-    "Your Credit Card ending with *** 7777 has been used for EGP 12.34 on 05/06/2026 at EXAMPLE COFFEE. Your available limit is EGP 9999.00",
+    "Your Credit Card ending with *** 6538 has been used for EGP 120 on 05/06/2026 at SECOND CUP. Your available limit is EGP 65287.00",
   receivedAt: "2026-06-05T10:47:59.496Z",
 };
 
 const nbeCreditSms: SmsMessage = {
   sender: "BanK-AlAhly",
   message:
-    "تم خصم 14 جم من بطاقة الائتمان رقم 1111 عند DEMO CAFE يوم 04-06 الساعة 10:49 المتاح 9999 جم للمزيد اتصل ب 19623.",
+    "تم خصم 140 جم من بطاقة الائتمان رقم 3432 عند COSTA CAFE 607 يوم 04-06 الساعة 10:49 المتاح 10000 جم للمزيد اتصل ب 19623.",
   receivedAt: "2026-06-04T10:49:37.520Z",
 };
 
@@ -55,42 +55,42 @@ describe("rule-driven SMS parsing", () => {
     const record = buildWalletRecord(categorized);
 
     expect(parsed).toMatchObject({
-      amount: 12.34,
+      amount: 120,
       currency: "EGP",
-      cardLast4: "7777",
-      merchant: "EXAMPLE COFFEE",
+      cardLast4: "6538",
+      merchant: "SECOND CUP",
       direction: "expense",
       paymentType: "credit_card",
       parseRuleId: "hsbc-egp-credit-card-purchase",
     });
-    expect(routed.account.name).toBe("Example Primary Credit Card");
+    expect(routed.account.name).toBe("HSBC credit");
     expect(categorized.category?.name).toBe("Coffee");
-    expect(categorized.labels.map((label) => label.name)).toEqual(["Personal"]);
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Mi"]);
     expect(record).toMatchObject({
-      accountId: "00000000-0000-4000-8000-000000000104",
-      amount: "-12.34",
+      accountId: "5e4c5563-eac7-462a-92fd-716af1ff5b55",
+      amount: "-120.00",
       paymentType: "credit_card",
-      categoryId: "00000000-0000-4000-8000-000000000205",
-      labelIds: ["00000000-0000-4000-8000-000000000301"],
-      counterParty: "EXAMPLE COFFEE",
+      categoryId: "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
+      labelIds: ["7d38000a-a023-401a-b306-4614cdcc0970"],
+      counterParty: "SECOND CUP",
     });
   });
 
-  it("routes BanK-AlAhly credit-card purchases to the example credit account", () => {
+  it("routes BanK-AlAhly credit-card purchases to the Credit account", () => {
     const parsed = parseSms(nbeCreditSms);
     const routed = routeAccount(nbeCreditSms, parsed);
     const categorized = categorizeTransaction(nbeCreditSms, routed);
 
     expect(parsed).toMatchObject({
-      amount: 14,
+      amount: 140,
       currency: "EGP",
-      cardLast4: "1111",
-      merchant: "DEMO CAFE",
+      cardLast4: "3432",
+      merchant: "COSTA CAFE 607",
       direction: "expense",
       paymentType: "credit_card",
       parseRuleId: "nbe-credit-card-purchase",
     });
-    expect(routed.account.name).toBe("Example Credit Card");
+    expect(routed.account.name).toBe("Credit");
     expect(categorized.category?.name).toBe("Coffee");
   });
 
@@ -98,7 +98,7 @@ describe("rule-driven SMS parsing", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
       message:
-        "Your HSBC Account ********6666 was debited with IPN outward transfer for EGP 24.50 on 06-06-2026 22:29 to EXAMPLE RECIPIENT with reference abc12345. For further details, please contact HSBC call centre",
+        "Your HSBC Account ********9001 was debited with IPN outward transfer for EGP 245.50 on 06-06-2026 22:29 to HADY EHAB AHMED MOHAMED ALY with reference 0fc4e5cc. For further details, please contact HSBC call centre",
       receivedAt: "2026-06-06T19:32:45.249Z",
     };
 
@@ -107,32 +107,32 @@ describe("rule-driven SMS parsing", () => {
     const record = buildWalletRecord(categorizeTransaction(sms, routed));
 
     expect(parsed).toMatchObject({
-      amount: 24.5,
+      amount: 245.5,
       currency: "EGP",
-      cardLast4: "6666",
-      counterParty: "EXAMPLE RECIPIENT",
+      cardLast4: "9001",
+      counterParty: "HADY EHAB AHMED MOHAMED ALY",
       direction: "expense",
       paymentType: "transfer",
       parseRuleId: "hsbc-account-outward-transfer",
     });
-    expect(routed.account.name).toBe("Example Checking");
+    expect(routed.account.name).toBe("HSBC");
     expect(record).toMatchObject({
-      accountId: "00000000-0000-4000-8000-000000000102",
-      amount: "-24.50",
+      accountId: "26eece85-5c2c-41b0-9aa5-7ffd4d514f24",
+      amount: "-245.50",
       paymentType: "transfer",
-      labelIds: ["00000000-0000-4000-8000-000000000301"],
+      labelIds: ["7d38000a-a023-401a-b306-4614cdcc0970"],
     });
     expect(record.note?.length).toBeLessThanOrEqual(255);
     expect(record.note).not.toContain("SMS HSBC");
-    expect(record.note).not.toContain("card 6666");
+    expect(record.note).not.toContain("card 9001");
     expect(record.note).not.toContain("category");
   });
 
-  it("labels veggies and fruit records as Shared", () => {
+  it("labels veggies and fruit records as Us", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
       message:
-        "Your Credit Card ending with *** 5555 has been used for EGP 51.75 on 05/06/2026 at EXAMPLE PRODUCE. Your available limit is EGP 9999.00",
+        "Your Credit Card ending with *** 3945 has been used for EGP 517.50 on 05/06/2026 at MALL AL BARAKA. Your available limit is EGP 26145.43",
       receivedAt: "2026-06-05T20:30:46.817Z",
     };
 
@@ -141,19 +141,19 @@ describe("rule-driven SMS parsing", () => {
     const categorized = categorizeTransaction(sms, routed);
     const record = buildWalletRecord(categorized);
 
-    expect(categorized.category?.name).toBe("Veggies and fruits");
-    expect(categorized.labels.map((label) => label.name)).toEqual(["Shared"]);
+    expect(categorized.category?.name).toBe("Veggies, fruits");
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Us"]);
     expect(record).toMatchObject({
-      categoryId: "00000000-0000-4000-8000-000000000214",
-      labelIds: ["00000000-0000-4000-8000-000000000302"],
+      categoryId: "7369e8f9-145b-484c-a88c-4d355dee8ac2",
+      labelIds: ["798ed2c6-d314-40de-973b-3117eea7176c"],
     });
   });
 
-  it("defaults matched records without explicit labels to Personal", () => {
+  it("defaults matched records without explicit labels to Mi", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
       message:
-        "Your Credit Card ending with *** 7777 has been used for EGP 57.00 on 05/06/2026 at UNMAPPED MERCHANT. Your available limit is EGP 9999.00",
+        "Your Credit Card ending with *** 6538 has been used for EGP 570.00 on 05/06/2026 at PAYMOB-*Jan fathi. Your available limit is EGP 65422.44",
       receivedAt: "2026-06-05T20:16:34.324Z",
     };
 
@@ -163,10 +163,8 @@ describe("rule-driven SMS parsing", () => {
     const record = buildWalletRecord(categorized);
 
     expect(categorized.category?.name).toBeUndefined();
-    expect(categorized.labels.map((label) => label.name)).toEqual(["Personal"]);
-    expect(record.labelIds).toEqual([
-      "00000000-0000-4000-8000-000000000301",
-    ]);
+    expect(categorized.labels.map((label) => label.name)).toEqual(["Mi"]);
+    expect(record.labelIds).toEqual(["7d38000a-a023-401a-b306-4614cdcc0970"]);
   });
 
   it("skips OTP/security messages", () => {
@@ -220,9 +218,9 @@ describe("Worker webhook", () => {
       String(walletRequestInit.body),
     ) as Array<Record<string, unknown>>;
     expect(walletRequest[0]).toMatchObject({
-      accountId: "00000000-0000-4000-8000-000000000104",
-      amount: "-12.34",
-      categoryId: "00000000-0000-4000-8000-000000000205",
+      accountId: "5e4c5563-eac7-462a-92fd-716af1ff5b55",
+      amount: "-120.00",
+      categoryId: "ce84b78a-a670-411d-90cf-e06f8b29dc0b",
     });
   });
 
