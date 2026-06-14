@@ -513,6 +513,37 @@ describe("rule-driven SMS parsing", () => {
     });
   });
 
+  it("creates HSBC cashback credits as income in the card account", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message: "Cashback of EGP 42.50 credited to your card ending with *** 3945",
+      receivedAt: "2026-06-13T12:36:59.031Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const categorized = categorizeTransaction(sms, routed);
+    const record = buildWalletRecord(categorized);
+
+    expect(parsed).toMatchObject({
+      amount: 42.5,
+      currency: "EGP",
+      cardLast4: "3945",
+      merchant: "HSBC Cashback",
+      direction: "income",
+      paymentType: "credit_card",
+      parseRuleId: "hsbc-cashback-credit",
+    });
+    expect(routed.account.name).toBe("HSBC Cash back");
+    expect(categorized.category?.name).toBe("Credit cash back");
+    expect(record).toMatchObject({
+      accountId: "d6739a81-4187-43a9-bf30-4160c26d0de4",
+      amount: "42.50",
+      counterParty: "HSBC Cashback",
+      categoryId: "39fcfd35-2692-41d0-9c71-c69d25152535",
+    });
+  });
+
   it("defaults matched records without explicit labels to Mi", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
