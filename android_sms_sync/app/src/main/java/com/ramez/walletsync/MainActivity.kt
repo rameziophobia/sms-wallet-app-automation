@@ -9,15 +9,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -26,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,8 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +71,15 @@ private const val DEFAULT_SENDERS = "HSBC,BanK-AlAhly"
 private const val DEFAULT_MAX_MESSAGES = "20"
 private const val PREFS_NAME = "wallet_sms_sync_settings"
 
+private val appColorScheme = lightColorScheme(
+    primary = Color(0xFF1F6FEB),
+    background = Color(0xFFF6F8FA),
+    surface = Color.White,
+    surfaceVariant = Color(0xFFEFF3F7),
+    onSurface = Color(0xFF1F2328),
+    onSurfaceVariant = Color(0xFF59636E),
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,8 +91,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WalletSmsSyncApp() {
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
+    MaterialTheme(colorScheme = appColorScheme) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
             SyncScreen()
         }
     }
@@ -168,10 +189,21 @@ private fun SyncScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Wallet SMS Sync", style = MaterialTheme.typography.headlineSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "Wallet SMS Sync",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "Send recent bank SMS messages to Wallet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         OutlinedTextField(
             value = apiUrl,
             onValueChange = { apiUrl = it },
@@ -222,12 +254,39 @@ private fun SyncScreen() {
             Text(if (isSyncing) "Syncing..." else "Sync SMS")
         }
         if (isSyncing) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(modifier = Modifier.size(28.dp))
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(status, style = MaterialTheme.typography.bodyMedium)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            Text(
+                status,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         if (requestResults.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Results",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "${requestResults.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 requestResults.forEach { result ->
                     RequestResultRow(
                         result = result,
@@ -249,25 +308,69 @@ private fun RequestResultRow(
     expanded: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Color(0xFFD8DEE4)),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusPill(result.statusText, result.statusTone)
+                Text(
+                    text = result.oneLine,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (expanded) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFFF6F8FA),
+                ) {
+                    Text(
+                        text = result.details,
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(status: String, tone: StatusTone) {
+    val colors = tone.colors()
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = colors.background,
+        border = BorderStroke(1.dp, colors.border),
     ) {
         Text(
-            text = result.oneLine,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = if (expanded) Int.MAX_VALUE else 1,
+            text = status.uppercase(Locale.US),
+            modifier = Modifier
+                .defaultMinSize(minWidth = 72.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.content,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (expanded) {
-            Text(
-                text = result.details,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
     }
 }
 
@@ -324,8 +427,24 @@ private data class RequestResult(
     val ok: Boolean,
     val sender: String,
     val receivedAt: String,
+    val statusText: String,
+    val statusTone: StatusTone,
     val oneLine: String,
     val details: String,
+)
+
+private enum class StatusTone {
+    Success,
+    Warning,
+    Info,
+    Error,
+    Neutral,
+}
+
+private data class StatusColors(
+    val background: Color,
+    val content: Color,
+    val border: Color,
 )
 
 private data class PostResult(
@@ -342,6 +461,16 @@ private data class PostResult(
             error != null -> "ERROR"
             else -> "NO RESPONSE"
         }
+
+    val workerStatus: String?
+        get() = responseField("status") ?: responseField("error")
+
+    private fun responseField(name: String): String? {
+        val body = responseBody ?: return null
+        return runCatching {
+            JSONObject(body).optString(name).takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
 }
 
 private val httpClient = OkHttpClient()
@@ -470,15 +599,17 @@ private fun postSms(config: SyncConfig, message: SmsMessage): PostResult {
 }
 
 private fun SmsMessage.toRequestResult(postResult: PostResult): RequestResult {
-    val statusLabel = if (postResult.ok) "OK" else "FAIL"
+    val statusText = postResult.displayStatus()
+    val statusTone = statusText.statusTone(postResult.ok)
     val snippet = body
         .replace(Regex("\\s+"), " ")
-        .take(60)
-    val oneLine = "$statusLabel ${postResult.shortStatus} - $sender - $snippet"
+        .take(90)
+    val oneLine = "$sender - $snippet"
     val details = buildString {
         appendLine("Sender: $sender")
         appendLine("Received: $receivedAt")
         appendLine("Message ID: $id")
+        appendLine("Status: $statusText")
         appendLine("HTTP: ${postResult.shortStatus}")
         if (postResult.error != null) {
             appendLine("Error: ${postResult.error}")
@@ -499,10 +630,60 @@ private fun SmsMessage.toRequestResult(postResult: PostResult): RequestResult {
         ok = postResult.ok,
         sender = sender,
         receivedAt = receivedAt,
+        statusText = statusText,
+        statusTone = statusTone,
         oneLine = oneLine,
         details = details,
     )
 }
+
+private fun PostResult.displayStatus(): String {
+    val parsedStatus = workerStatus?.trim()?.lowercase(Locale.US)
+    return when {
+        !parsedStatus.isNullOrBlank() -> parsedStatus
+        error != null -> "error"
+        ok -> "posted"
+        else -> "failed"
+    }
+}
+
+private fun String.statusTone(ok: Boolean): StatusTone =
+    when (lowercase(Locale.US)) {
+        "posted" -> StatusTone.Success
+        "duplicate" -> StatusTone.Warning
+        "skipped" -> StatusTone.Info
+        "error", "failed", "internal_error", "invalid_json", "method_not_allowed" -> StatusTone.Error
+        else -> if (ok) StatusTone.Neutral else StatusTone.Error
+    }
+
+private fun StatusTone.colors(): StatusColors =
+    when (this) {
+        StatusTone.Success -> StatusColors(
+            background = Color(0xFFE8F5EE),
+            content = Color(0xFF176A3A),
+            border = Color(0xFFB7E2C5),
+        )
+        StatusTone.Warning -> StatusColors(
+            background = Color(0xFFFFF4D6),
+            content = Color(0xFF8A5A00),
+            border = Color(0xFFF0D48A),
+        )
+        StatusTone.Info -> StatusColors(
+            background = Color(0xFFEAF2FF),
+            content = Color(0xFF245CA8),
+            border = Color(0xFFC4D8FF),
+        )
+        StatusTone.Error -> StatusColors(
+            background = Color(0xFFFDECEC),
+            content = Color(0xFFB42318),
+            border = Color(0xFFF4B8B0),
+        )
+        StatusTone.Neutral -> StatusColors(
+            background = Color(0xFFF1F3F5),
+            content = Color(0xFF59636E),
+            border = Color(0xFFD8DEE4),
+        )
+    }
 
 private fun hmacSha256Hex(secret: String, message: String): String {
     val mac = Mac.getInstance("HmacSHA256")
