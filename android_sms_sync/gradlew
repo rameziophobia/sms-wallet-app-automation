@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+GRADLE_VERSION="8.9"
+APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+DIST_ROOT="$APP_HOME/.gradle/wrapper/dists"
+DIST_DIR="$DIST_ROOT/gradle-$GRADLE_VERSION"
+GRADLE_BIN="$DIST_DIR/gradle-$GRADLE_VERSION/bin/gradle"
+ZIP_FILE="$DIST_ROOT/gradle-$GRADLE_VERSION-bin.zip"
+
+if [ ! -x "$GRADLE_BIN" ]; then
+  mkdir -p "$DIST_ROOT"
+  if [ ! -f "$ZIP_FILE" ]; then
+    curl -L --fail --show-error \
+      -o "$ZIP_FILE" \
+      "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+  fi
+  rm -rf "$DIST_DIR"
+  mkdir -p "$DIST_DIR"
+  unzip -q "$ZIP_FILE" -d "$DIST_DIR"
+fi
+
+exec "$GRADLE_BIN" "$@"
