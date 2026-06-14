@@ -31,6 +31,14 @@ cd android_sms_sync
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
+From the repo root, you can build and install the debug APK in one step:
+
+```bash
+npm run android:push
+# or choose a phone and launch after install
+npm run android:push -- --device R58N123456A --launch
+```
+
 On this Mac, the shell currently does not expose Java or the Android SDK. A
 VS Code-only setup path is:
 

@@ -9,6 +9,7 @@
     "sync:wallet": "node scripts/sync-wallet-settings.mjs",
     "sync:records": "node scripts/sync-wallet-records.mjs",
     "analyze:correlations": "node scripts/analyze-sms-wallet-correlations.mjs",
+    "android:push": "bash scripts/build-and-push-android-apk.sh",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
