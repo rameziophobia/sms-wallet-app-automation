@@ -26,8 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -127,26 +129,47 @@ private fun SyncScreen() {
     var isSyncing by rememberSaveable {
         mutableStateOf(false)
     }
+    var isLoadingMessages by rememberSaveable {
+        mutableStateOf(false)
+    }
     var expandedResultId by rememberSaveable {
         mutableStateOf<String?>(null)
+    }
+    var pendingPermissionAction by remember {
+        mutableStateOf<PendingPermissionAction?>(null)
     }
     val requestResults = remember {
         mutableStateListOf<RequestResult>()
     }
+    val candidateMessages = remember {
+        mutableStateListOf<SmsMessage>()
+    }
+    val selectedMessageIds = remember {
+        mutableStateListOf<String>()
+    }
 
-    fun startSync() {
-        val config = SyncConfig.from(apiUrl, signingKey, maxMessages, senders)
-        if (config == null) {
-            status = "Enter a valid API URL, max count, and at least one sender."
-            return
-        }
-
+    fun saveSettings() {
         prefs.edit()
             .putString("apiUrl", apiUrl.trim())
             .putString("signingKey", signingKey)
             .putString("maxMessages", maxMessages.trim())
             .putString("senders", senders.trim())
             .apply()
+    }
+
+    fun validatedConfig(): SyncConfig? {
+        val config = SyncConfig.from(apiUrl, signingKey, maxMessages, senders)
+        if (config == null) {
+            status = "Enter a valid API URL, max count, and at least one sender."
+            return null
+        }
+
+        saveSettings()
+        return config
+    }
+
+    fun startSyncRecent() {
+        val config = validatedConfig() ?: return
 
         isSyncing = true
         status = "Reading SMS..."
@@ -175,13 +198,102 @@ private fun SyncScreen() {
         }
     }
 
+    fun loadMessagesForSelection() {
+        val config = validatedConfig() ?: return
+
+        isLoadingMessages = true
+        status = "Loading matching SMS..."
+        candidateMessages.clear()
+        selectedMessageIds.clear()
+
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    readRecentSms(
+                        context = context.applicationContext,
+                        config = config,
+                    )
+                }
+            }
+
+            result.fold(
+                onSuccess = { messages ->
+                    candidateMessages.addAll(messages)
+                    status = "Loaded ${messages.size} messages. Select the ones to sync."
+                },
+                onFailure = { error ->
+                    status = "Load failed: ${error.message ?: error::class.java.simpleName}"
+                },
+            )
+            isLoadingMessages = false
+        }
+    }
+
+    fun startSyncSelected() {
+        val config = validatedConfig() ?: return
+        val selectedMessages = candidateMessages.filter { it.id in selectedMessageIds }
+
+        if (selectedMessages.isEmpty()) {
+            status = "Select at least one message to sync."
+            return
+        }
+
+        isSyncing = true
+        status = "Syncing selected messages..."
+        expandedResultId = null
+        requestResults.clear()
+
+        scope.launch {
+            val result = runCatching {
+                syncMessages(
+                    messages = selectedMessages,
+                    config = config,
+                    onProgress = { progress -> status = progress },
+                    onResult = { requestResult -> requestResults += requestResult },
+                )
+            }
+
+            status = result.fold(
+                onSuccess = { summary ->
+                    "Done. Selected ${summary.found}, synced ${summary.synced}, failed ${summary.failed}."
+                },
+                onFailure = { error ->
+                    "Sync failed: ${error.message ?: error::class.java.simpleName}"
+                },
+            )
+            isSyncing = false
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            startSync()
+            when (pendingPermissionAction) {
+                PendingPermissionAction.SyncRecent -> startSyncRecent()
+                PendingPermissionAction.LoadMessages -> loadMessagesForSelection()
+                null -> status = "SMS permission granted."
+            }
         } else {
             status = "SMS permission denied."
+        }
+        pendingPermissionAction = null
+    }
+
+    fun runWithSmsPermission(action: PendingPermissionAction) {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_SMS,
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasPermission) {
+            when (action) {
+                PendingPermissionAction.SyncRecent -> startSyncRecent()
+                PendingPermissionAction.LoadMessages -> loadMessagesForSelection()
+            }
+        } else {
+            pendingPermissionAction = action
+            permissionLauncher.launch(Manifest.permission.READ_SMS)
         }
     }
 
@@ -222,7 +334,7 @@ private fun SyncScreen() {
         OutlinedTextField(
             value = maxMessages,
             onValueChange = { maxMessages = it },
-            label = { Text("Last X messages") },
+            label = { Text("Messages to load") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
@@ -237,23 +349,23 @@ private fun SyncScreen() {
         )
         Button(
             onClick = {
-                val hasPermission = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.READ_SMS,
-                ) == PackageManager.PERMISSION_GRANTED
-
-                if (hasPermission) {
-                    startSync()
-                } else {
-                    permissionLauncher.launch(Manifest.permission.READ_SMS)
-                }
+                runWithSmsPermission(PendingPermissionAction.SyncRecent)
             },
             enabled = !isSyncing,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (isSyncing) "Syncing..." else "Sync SMS")
+            Text(if (isSyncing) "Syncing..." else "Sync last $maxMessages")
         }
-        if (isSyncing) {
+        OutlinedButton(
+            onClick = {
+                runWithSmsPermission(PendingPermissionAction.LoadMessages)
+            },
+            enabled = !isSyncing && !isLoadingMessages,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (isLoadingMessages) "Loading..." else "Choose specific messages")
+        }
+        if (isSyncing || isLoadingMessages) {
             CircularProgressIndicator(modifier = Modifier.size(28.dp))
         }
         Surface(
@@ -297,6 +409,115 @@ private fun SyncScreen() {
                         },
                     )
                 }
+            }
+        }
+        if (candidateMessages.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Messages",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "${selectedMessageIds.size}/${candidateMessages.size} selected",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        selectedMessageIds.clear()
+                        selectedMessageIds.addAll(candidateMessages.map { it.id })
+                    },
+                    enabled = selectedMessageIds.size != candidateMessages.size,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Select all")
+                }
+                OutlinedButton(
+                    onClick = { selectedMessageIds.clear() },
+                    enabled = selectedMessageIds.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Clear")
+                }
+            }
+            Button(
+                onClick = { startSyncSelected() },
+                enabled = !isSyncing && selectedMessageIds.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Sync selected")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                candidateMessages.forEach { message ->
+                    SelectableSmsRow(
+                        message = message,
+                        selected = message.id in selectedMessageIds,
+                        onToggle = {
+                            if (message.id in selectedMessageIds) {
+                                selectedMessageIds.remove(message.id)
+                            } else {
+                                selectedMessageIds.add(message.id)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectableSmsRow(
+    message: SmsMessage,
+    selected: Boolean,
+    onToggle: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Color(0xFFD8DEE4)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = selected,
+                onCheckedChange = { onToggle() },
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "${message.sender} - ${message.receivedAt}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = message.body.replace(Regex("\\s+"), " "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -416,6 +637,11 @@ private data class SmsMessage(
     val receivedAt: String,
 )
 
+private enum class PendingPermissionAction {
+    SyncRecent,
+    LoadMessages,
+}
+
 private data class SyncSummary(
     val found: Int,
     val synced: Int,
@@ -482,7 +708,20 @@ private suspend fun syncRecentMessages(
     onProgress: (String) -> Unit,
     onResult: (RequestResult) -> Unit,
 ): SyncSummary = withContext(Dispatchers.IO) {
-    val messages = readRecentSms(context, config)
+    syncMessages(
+        messages = readRecentSms(context, config),
+        config = config,
+        onProgress = onProgress,
+        onResult = onResult,
+    )
+}
+
+private suspend fun syncMessages(
+    messages: List<SmsMessage>,
+    config: SyncConfig,
+    onProgress: (String) -> Unit,
+    onResult: (RequestResult) -> Unit,
+): SyncSummary = withContext(Dispatchers.IO) {
     var synced = 0
     var failed = 0
 
