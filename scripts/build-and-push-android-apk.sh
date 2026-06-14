@@ -8,6 +8,7 @@ PACKAGE_NAME="com.ramez.walletsync"
 DEVICE_SERIAL="${ANDROID_SERIAL:-}"
 LAUNCH_APP=0
 MAX_SUPPORTED_JAVA_MAJOR=23
+ADB_BIN="${ADB:-}"
 
 usage() {
   cat <<'USAGE'
@@ -71,34 +72,58 @@ is_compatible_java_major() {
   [[ "$major" =~ ^[0-9]+$ && "$major" -ge 17 && "$major" -le "$MAX_SUPPORTED_JAVA_MAJOR" ]]
 }
 
-select_compatible_java() {
-  if ! command_exists java; then
-    echo "java was not found. Install JDK 17 or set JAVA_HOME to a compatible JDK." >&2
-    exit 1
+try_java_home() {
+  local candidate="$1"
+  local candidate_major
+
+  if [[ -z "$candidate" || ! -x "$candidate/bin/java" ]]; then
+    return 1
   fi
 
-  local major
-  major="$(java_major_version)"
+  candidate_major="$(java_major_version "$candidate/bin/java")"
+  if ! is_compatible_java_major "$candidate_major"; then
+    return 1
+  fi
 
-  if is_compatible_java_major "$major"; then
-    return
+  export JAVA_HOME="$candidate"
+  export PATH="$JAVA_HOME/bin:$PATH"
+  return 0
+}
+
+select_compatible_java() {
+  local major
+  major=""
+
+  if command_exists java; then
+    major="$(java_major_version)"
+
+    if is_compatible_java_major "$major"; then
+      return
+    fi
   fi
 
   if command_exists /usr/libexec/java_home; then
     local version
     local candidate
-    local candidate_major
 
     for version in "17*" "21*" "23*"; do
       candidate="$(/usr/libexec/java_home -v "$version" 2>/dev/null || true)"
-      if [[ -z "$candidate" || ! -x "$candidate/bin/java" ]]; then
-        continue
+      if try_java_home "$candidate"; then
+        return
       fi
+    done
+  fi
 
-      candidate_major="$(java_major_version "$candidate/bin/java")"
-      if is_compatible_java_major "$candidate_major"; then
-        export JAVA_HOME="$candidate"
-        export PATH="$JAVA_HOME/bin:$PATH"
+  if command_exists brew; then
+    local formula
+    local prefix
+
+    for formula in openjdk@17 openjdk@21 openjdk; do
+      prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
+      if try_java_home "$prefix/libexec/openjdk.jdk/Contents/Home"; then
+        return
+      fi
+      if try_java_home "$prefix"; then
         return
       fi
     done
@@ -107,6 +132,64 @@ select_compatible_java() {
   cat >&2 <<EOF
 Current Java version is ${major:-unknown}, which this Android Gradle/Kotlin setup may not parse.
 Install JDK 17 or 21 and rerun, or set JAVA_HOME before running this script.
+EOF
+  exit 1
+}
+
+select_adb() {
+  if [[ -n "$ADB_BIN" && -x "$ADB_BIN" ]]; then
+    return
+  fi
+
+  if command_exists adb; then
+    ADB_BIN="$(command -v adb)"
+    return
+  fi
+
+  local candidate
+  local candidates=(
+    "${ANDROID_HOME:-}/platform-tools/adb"
+    "${ANDROID_SDK_ROOT:-}/platform-tools/adb"
+    "$HOME/Library/Android/sdk/platform-tools/adb"
+    "/opt/homebrew/share/android-commandlinetools/platform-tools/adb"
+    "/usr/local/share/android-commandlinetools/platform-tools/adb"
+  )
+
+  for candidate in "${candidates[@]}"; do
+    if [[ -x "$candidate" ]]; then
+      ADB_BIN="$candidate"
+      export PATH="$(dirname "$ADB_BIN"):$PATH"
+      return
+    fi
+  done
+
+  echo "adb was not found. Install Android platform-tools and make sure adb is on PATH." >&2
+  exit 1
+}
+
+select_android_sdk() {
+  local candidate
+  local candidates=(
+    "${ANDROID_HOME:-}"
+    "${ANDROID_SDK_ROOT:-}"
+    "$(cd "$(dirname "$ADB_BIN")/.." && pwd)"
+    "$HOME/Library/Android/sdk"
+    "/opt/homebrew/share/android-commandlinetools"
+    "/usr/local/share/android-commandlinetools"
+  )
+
+  for candidate in "${candidates[@]}"; do
+    if [[ -d "$candidate/platforms/android-35" && -d "$candidate/build-tools" ]]; then
+      export ANDROID_HOME="$candidate"
+      export ANDROID_SDK_ROOT="$candidate"
+      export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+      return
+    fi
+  done
+
+  cat >&2 <<'EOF'
+Android SDK API 35 was not found.
+Install Android platform/build tools for API 35, or set ANDROID_HOME before running this script.
 EOF
   exit 1
 }
@@ -122,7 +205,7 @@ require_single_device() {
   fi
 
   local device_count
-  device_count="$(adb devices | awk 'NR > 1 && $2 == "device" { count++ } END { print count + 0 }')"
+  device_count="$("$ADB_BIN" devices | awk 'NR > 1 && $2 == "device" { count++ } END { print count + 0 }')"
 
   case "$device_count" in
     0)
@@ -134,19 +217,15 @@ require_single_device() {
       ;;
     *)
       echo "Multiple adb devices found. Pass --device SERIAL or set ANDROID_SERIAL." >&2
-      adb devices >&2
+      "$ADB_BIN" devices >&2
       exit 1
       ;;
   esac
 }
 
 select_compatible_java
-
-if ! command_exists adb; then
-  echo "adb was not found. Install Android platform-tools and make sure adb is on PATH." >&2
-  exit 1
-fi
-
+select_adb
+select_android_sdk
 require_single_device
 
 echo "Building debug APK..."
@@ -158,11 +237,11 @@ if [[ ! -f "$APK_PATH" ]]; then
 fi
 
 echo "Installing $APK_PATH..."
-adb "${adb_args[@]}" install -r "$APK_PATH"
+"$ADB_BIN" "${adb_args[@]}" install -r "$APK_PATH"
 
 if [[ "$LAUNCH_APP" -eq 1 ]]; then
   echo "Launching $PACKAGE_NAME..."
-  adb "${adb_args[@]}" shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 >/dev/null
+  "$ADB_BIN" "${adb_args[@]}" shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 >/dev/null
 fi
 
 echo "Done."
