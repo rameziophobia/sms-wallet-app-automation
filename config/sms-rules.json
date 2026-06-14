@@ -200,7 +200,7 @@
           "BanK-AlAhly",
           "HSBC"
         ],
-        "bodyRegex": "(توعية|الاحتيال|benefits|airport lounges|T&Cs apply|عرض الصيف)"
+        "bodyRegex": "(توعية|الاحتيال|benefits|airport lounges|عرض الصيف)"
       },
       "reason": "Marketing and awareness messages are not Wallet transactions."
     },
