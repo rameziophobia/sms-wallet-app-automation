@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +106,12 @@ private fun SyncScreen() {
     var isSyncing by rememberSaveable {
         mutableStateOf(false)
     }
+    var expandedResultId by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+    val requestResults = remember {
+        mutableStateListOf<RequestResult>()
+    }
 
     fun startSync() {
         val config = SyncConfig.from(apiUrl, signingKey, maxMessages, senders)
@@ -120,12 +129,17 @@ private fun SyncScreen() {
 
         isSyncing = true
         status = "Reading SMS..."
+        expandedResultId = null
+        requestResults.clear()
 
         scope.launch {
             val result = runCatching {
-                syncRecentMessages(context.applicationContext, config) { progress ->
-                    status = progress
-                }
+                syncRecentMessages(
+                    context = context.applicationContext,
+                    config = config,
+                    onProgress = { progress -> status = progress },
+                    onResult = { requestResult -> requestResults += requestResult },
+                )
             }
 
             status = result.fold(
@@ -212,6 +226,48 @@ private fun SyncScreen() {
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (requestResults.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                requestResults.forEach { result ->
+                    RequestResultRow(
+                        result = result,
+                        expanded = expandedResultId == result.id,
+                        onClick = {
+                            expandedResultId =
+                                if (expandedResultId == result.id) null else result.id
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequestResultRow(
+    result: RequestResult,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = result.oneLine,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = if (expanded) Int.MAX_VALUE else 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (expanded) {
+            Text(
+                text = result.details,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 
@@ -263,6 +319,31 @@ private data class SyncSummary(
     val failed: Int,
 )
 
+private data class RequestResult(
+    val id: String,
+    val ok: Boolean,
+    val sender: String,
+    val receivedAt: String,
+    val oneLine: String,
+    val details: String,
+)
+
+private data class PostResult(
+    val ok: Boolean,
+    val statusCode: Int?,
+    val statusMessage: String?,
+    val requestBody: String,
+    val responseBody: String?,
+    val error: String?,
+) {
+    val shortStatus: String
+        get() = when {
+            statusCode != null -> "$statusCode ${statusMessage.orEmpty()}".trim()
+            error != null -> "ERROR"
+            else -> "NO RESPONSE"
+        }
+}
+
 private val httpClient = OkHttpClient()
 private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -270,6 +351,7 @@ private suspend fun syncRecentMessages(
     context: Context,
     config: SyncConfig,
     onProgress: (String) -> Unit,
+    onResult: (RequestResult) -> Unit,
 ): SyncSummary = withContext(Dispatchers.IO) {
     val messages = readRecentSms(context, config)
     var synced = 0
@@ -279,10 +361,14 @@ private suspend fun syncRecentMessages(
         withContext(Dispatchers.Main) {
             onProgress("Syncing ${index + 1}/${messages.size} from ${message.sender}...")
         }
-        if (postSms(config, message)) {
+        val postResult = postSms(config, message)
+        if (postResult.ok) {
             synced += 1
         } else {
             failed += 1
+        }
+        withContext(Dispatchers.Main) {
+            onResult(message.toRequestResult(postResult))
         }
     }
 
@@ -335,7 +421,7 @@ private fun readRecentSms(context: Context, config: SyncConfig): List<SmsMessage
     return messages
 }
 
-private fun postSms(config: SyncConfig, message: SmsMessage): Boolean {
+private fun postSms(config: SyncConfig, message: SmsMessage): PostResult {
     val bodyJson = JSONObject()
         .put("event", "sms:received")
         .put(
@@ -360,9 +446,62 @@ private fun postSms(config: SyncConfig, message: SmsMessage): Boolean {
             .header("X-Signature", hmacSha256Hex(config.signingKey, bodyJson + timestamp))
     }
 
-    httpClient.newCall(requestBuilder.build()).execute().use { response ->
-        return response.isSuccessful
+    return runCatching {
+        httpClient.newCall(requestBuilder.build()).execute().use { response ->
+            PostResult(
+                ok = response.isSuccessful,
+                statusCode = response.code,
+                statusMessage = response.message,
+                requestBody = bodyJson,
+                responseBody = response.body?.string(),
+                error = null,
+            )
+        }
+    }.getOrElse { error ->
+        PostResult(
+            ok = false,
+            statusCode = null,
+            statusMessage = null,
+            requestBody = bodyJson,
+            responseBody = null,
+            error = error.message ?: error::class.java.simpleName,
+        )
     }
+}
+
+private fun SmsMessage.toRequestResult(postResult: PostResult): RequestResult {
+    val statusLabel = if (postResult.ok) "OK" else "FAIL"
+    val snippet = body
+        .replace(Regex("\\s+"), " ")
+        .take(60)
+    val oneLine = "$statusLabel ${postResult.shortStatus} - $sender - $snippet"
+    val details = buildString {
+        appendLine("Sender: $sender")
+        appendLine("Received: $receivedAt")
+        appendLine("Message ID: $id")
+        appendLine("HTTP: ${postResult.shortStatus}")
+        if (postResult.error != null) {
+            appendLine("Error: ${postResult.error}")
+        }
+        appendLine()
+        appendLine("SMS")
+        appendLine(body)
+        appendLine()
+        appendLine("Request")
+        appendLine(postResult.requestBody)
+        appendLine()
+        appendLine("Response")
+        appendLine(postResult.responseBody ?: "")
+    }
+
+    return RequestResult(
+        id = id,
+        ok = postResult.ok,
+        sender = sender,
+        receivedAt = receivedAt,
+        oneLine = oneLine,
+        details = details,
+    )
 }
 
 private fun hmacSha256Hex(secret: String, message: String): String {
