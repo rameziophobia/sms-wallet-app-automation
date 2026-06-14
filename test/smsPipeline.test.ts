@@ -484,6 +484,35 @@ describe("rule-driven SMS parsing", () => {
     expect(categorized.category?.name).toBe("Internet");
   });
 
+  it("routes HSBC HKD purchases on card 3945 to the cash-back card account", () => {
+    const sms: SmsMessage = {
+      sender: "HSBC",
+      message:
+        "Your Credit Card ending with *** 3945 has been used for HKD 41.00 on 13/06/2026 at Nintendo CC1647369615. Your available limit is EGP 27424.86",
+      receivedAt: "2026-06-13T12:36:59.031Z",
+    };
+
+    const parsed = parseSms(sms);
+    const routed = routeAccount(sms, parsed);
+    const record = buildWalletRecord(categorizeTransaction(sms, routed));
+
+    expect(parsed).toMatchObject({
+      amount: 41,
+      currency: "HKD",
+      cardLast4: "3945",
+      merchant: "Nintendo CC1647369615",
+      direction: "expense",
+      paymentType: "credit_card",
+      parseRuleId: "hsbc-egp-credit-card-purchase",
+    });
+    expect(routed.account.name).toBe("HSBC Cash back");
+    expect(record).toMatchObject({
+      accountId: "d6739a81-4187-43a9-bf30-4160c26d0de4",
+      amount: "-41.00",
+      counterParty: "Nintendo CC1647369615",
+    });
+  });
+
   it("defaults matched records without explicit labels to Mi", () => {
     const sms: SmsMessage = {
       sender: "HSBC",

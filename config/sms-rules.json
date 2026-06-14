@@ -853,7 +853,8 @@
           "3945"
         ],
         "currencyCodes": [
-          "EGP"
+          "EGP",
+          "HKD"
         ]
       },
       "account": {
