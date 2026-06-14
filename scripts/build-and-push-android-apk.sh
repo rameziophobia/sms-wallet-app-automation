@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT_DIR/android_sms_sync"
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
-PACKAGE_NAME="com.ramez.walletsync"
+PACKAGE_NAME="com.example.walletsync"
 DEVICE_SERIAL="${ANDROID_SERIAL:-}"
 LAUNCH_APP=0
 MAX_SUPPORTED_JAVA_MAJOR=23

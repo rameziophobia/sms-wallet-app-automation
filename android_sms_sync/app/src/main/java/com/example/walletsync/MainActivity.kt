@@ -1,4 +1,4 @@
-package com.ramez.walletsync
+package com.example.walletsync
 
 import android.Manifest
 import android.content.Context
@@ -68,7 +68,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 private const val DEFAULT_API_URL =
-    "https://sms-wallet-webhook.ramez-automations.workers.dev/sms-webhook"
+    "https://sms-wallet-webhook.example.workers.dev/sms-webhook"
 private const val DEFAULT_SENDERS = "HSBC,BanK-AlAhly"
 private const val DEFAULT_MAX_MESSAGES = "20"
 private const val PREFS_NAME = "wallet_sms_sync_settings"

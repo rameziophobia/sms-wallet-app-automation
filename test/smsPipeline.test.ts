@@ -317,7 +317,7 @@ describe("rule-driven SMS parsing", () => {
     const sms: SmsMessage = {
       sender: "HSBC",
       message:
-        "Your HSBC Account ********9001 was debited with IPN outward transfer for EGP 245.50 on 06-06-2026 22:29 to HADY EHAB AHMED MOHAMED ALY with reference 0fc4e5cc. For further details, please contact HSBC call centre",
+        "Your HSBC Account ********9001 was debited with IPN outward transfer for EGP 245.50 on 06-06-2026 22:29 to EXAMPLE RECIPIENT with reference 0fc4e5cc. For further details, please contact HSBC call centre",
       receivedAt: "2026-06-06T19:32:45.249Z",
     };
 
@@ -329,7 +329,7 @@ describe("rule-driven SMS parsing", () => {
       amount: 245.5,
       currency: "EGP",
       cardLast4: "9001",
-      counterParty: "HADY EHAB AHMED MOHAMED ALY",
+      counterParty: "EXAMPLE RECIPIENT",
       direction: "expense",
       paymentType: "transfer",
       parseRuleId: "hsbc-account-outward-transfer",

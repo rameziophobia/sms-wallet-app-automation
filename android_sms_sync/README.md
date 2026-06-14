@@ -53,7 +53,7 @@ sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
 On the phone, enter:
 
-- API URL, for example `https://sms-wallet-webhook.ramez-automations.workers.dev/sms-webhook`
+- API URL, for example `https://sms-wallet-webhook.example.workers.dev/sms-webhook`
 - SMS Gate signing key, matching `SMS_GATE_SIGNING_KEY` in the worker
 - Max messages to sync
 - Comma-separated sender names, for example `HSBC,BanK-AlAhly`

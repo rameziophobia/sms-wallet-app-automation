@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.ramez.walletsync"
+    namespace = "com.example.walletsync"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ramez.walletsync"
+        applicationId = "com.example.walletsync"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
