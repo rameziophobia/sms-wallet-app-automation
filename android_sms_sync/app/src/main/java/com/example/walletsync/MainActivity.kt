@@ -304,82 +304,25 @@ private fun SyncScreen() {
             .padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                "Wallet SMS Sync",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                "Send recent bank SMS messages to Wallet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        OutlinedTextField(
-            value = apiUrl,
-            onValueChange = { apiUrl = it },
-            label = { Text("API URL") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+        AppHeader()
+        SettingsPanel(
+            apiUrl = apiUrl,
+            onApiUrlChange = { apiUrl = it },
+            signingKey = signingKey,
+            onSigningKeyChange = { signingKey = it },
+            maxMessages = maxMessages,
+            onMaxMessagesChange = { maxMessages = it },
+            senders = senders,
+            onSendersChange = { senders = it },
         )
-        OutlinedTextField(
-            value = signingKey,
-            onValueChange = { signingKey = it },
-            label = { Text("Signing key") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
+        SyncActionsPanel(
+            maxMessages = maxMessages,
+            isSyncing = isSyncing,
+            isLoadingMessages = isLoadingMessages,
+            onSyncRecent = { runWithSmsPermission(PendingPermissionAction.SyncRecent) },
+            onLoadMessages = { runWithSmsPermission(PendingPermissionAction.LoadMessages) },
         )
-        OutlinedTextField(
-            value = maxMessages,
-            onValueChange = { maxMessages = it },
-            label = { Text("Messages to load") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = senders,
-            onValueChange = { senders = it },
-            label = { Text("Y senders, comma-separated") },
-            singleLine = false,
-            minLines = 2,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(
-            onClick = {
-                runWithSmsPermission(PendingPermissionAction.SyncRecent)
-            },
-            enabled = !isSyncing,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (isSyncing) "Syncing..." else "Sync last $maxMessages")
-        }
-        OutlinedButton(
-            onClick = {
-                runWithSmsPermission(PendingPermissionAction.LoadMessages)
-            },
-            enabled = !isSyncing && !isLoadingMessages,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (isLoadingMessages) "Loading..." else "Choose specific messages")
-        }
-        if (isSyncing || isLoadingMessages) {
-            CircularProgressIndicator(modifier = Modifier.size(28.dp))
-        }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-        ) {
-            Text(
-                status,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        StatusBanner(status)
         if (requestResults.isNotEmpty()) {
             Spacer(modifier = Modifier.height(2.dp))
             Row(
@@ -419,44 +362,78 @@ private fun SyncScreen() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Messages",
+                    "Choose messages",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "${selectedMessageIds.size}/${candidateMessages.size} selected",
+                    "${candidateMessages.size} loaded",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, Color(0xFFD8DEE4)),
             ) {
-                OutlinedButton(
-                    onClick = {
-                        selectedMessageIds.clear()
-                        selectedMessageIds.addAll(candidateMessages.map { it.id })
-                    },
-                    enabled = selectedMessageIds.size != candidateMessages.size,
-                    modifier = Modifier.weight(1f),
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Select all")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "${selectedMessageIds.size} selected",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Review the list, then sync only what you choose.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        StatusPill(
+                            status = if (selectedMessageIds.isEmpty()) "none" else "ready",
+                            tone = if (selectedMessageIds.isEmpty()) StatusTone.Neutral else StatusTone.Info,
+                        )
+                    }
+                    Button(
+                        onClick = { startSyncSelected() },
+                        enabled = !isSyncing && selectedMessageIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Sync selected")
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedMessageIds.clear()
+                                selectedMessageIds.addAll(candidateMessages.map { it.id })
+                            },
+                            enabled = selectedMessageIds.size != candidateMessages.size,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Select all")
+                        }
+                        OutlinedButton(
+                            onClick = { selectedMessageIds.clear() },
+                            enabled = selectedMessageIds.isNotEmpty(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Clear")
+                        }
+                    }
                 }
-                OutlinedButton(
-                    onClick = { selectedMessageIds.clear() },
-                    enabled = selectedMessageIds.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Clear")
-                }
-            }
-            Button(
-                onClick = { startSyncSelected() },
-                enabled = !isSyncing && selectedMessageIds.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Sync selected")
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 candidateMessages.forEach { message ->
@@ -478,23 +455,214 @@ private fun SyncScreen() {
 }
 
 @Composable
+private fun AppHeader() {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    "Wallet SMS Sync",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Review, select, and post bank SMS messages.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            StatusPill("SMS", StatusTone.Info)
+        }
+    }
+}
+
+@Composable
+private fun SettingsPanel(
+    apiUrl: String,
+    onApiUrlChange: (String) -> Unit,
+    signingKey: String,
+    onSigningKeyChange: (String) -> Unit,
+    maxMessages: String,
+    onMaxMessagesChange: (String) -> Unit,
+    senders: String,
+    onSendersChange: (String) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Color(0xFFD8DEE4)),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PanelHeading(
+                title = "Connection",
+                subtitle = "Saved on this device after each valid run.",
+            )
+            OutlinedTextField(
+                value = apiUrl,
+                onValueChange = onApiUrlChange,
+                label = { Text("API URL") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = signingKey,
+                onValueChange = onSigningKeyChange,
+                label = { Text("Signing key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = maxMessages,
+                    onValueChange = onMaxMessagesChange,
+                    label = { Text("Load") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(0.42f),
+                )
+                OutlinedTextField(
+                    value = senders,
+                    onValueChange = onSendersChange,
+                    label = { Text("Senders") },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.58f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncActionsPanel(
+    maxMessages: String,
+    isSyncing: Boolean,
+    isLoadingMessages: Boolean,
+    onSyncRecent: () -> Unit,
+    onLoadMessages: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Color(0xFFD8DEE4)),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PanelHeading(
+                title = "Sync",
+                subtitle = "Post immediately or choose exact messages first.",
+            )
+            Button(
+                onClick = onSyncRecent,
+                enabled = !isSyncing,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (isSyncing) "Syncing..." else "Sync last $maxMessages")
+            }
+            OutlinedButton(
+                onClick = onLoadMessages,
+                enabled = !isSyncing && !isLoadingMessages,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (isLoadingMessages) "Loading messages..." else "Choose specific messages")
+            }
+            if (isSyncing || isLoadingMessages) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                    Text(
+                        if (isSyncing) "Posting messages" else "Reading inbox",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun StatusBanner(status: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusPill(status.statusBannerLabel(), status.statusBannerTone())
+            Text(
+                status,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
 private fun SelectableSmsRow(
     message: SmsMessage,
     selected: Boolean,
     onToggle: () -> Unit,
 ) {
+    val meta = message.displayMeta()
+    val selectedBackground = Color(0xFFEAF2FF)
+    val selectedBorder = Color(0xFF8DB8FF)
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle),
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Color(0xFFD8DEE4)),
+        color = if (selected) selectedBackground else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) selectedBorder else Color(0xFFD8DEE4),
+        ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
         ) {
             Checkbox(
                 checked = selected,
@@ -502,24 +670,73 @@ private fun SelectableSmsRow(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = message.sender,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = meta.receivedLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (meta.amountLabel != null) {
+                        AmountPill(meta.amountLabel)
+                    }
+                    Text(
+                        text = meta.primaryLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Text(
-                    text = "${message.sender} - ${message.receivedAt}",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = meta.preview,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = message.body.replace(Regex("\\s+"), " "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AmountPill(amount: String) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFFE8F5EE),
+        border = BorderStroke(1.dp, Color(0xFFB7E2C5)),
+    ) {
+        Text(
+            text = amount,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF176A3A),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -636,6 +853,72 @@ private data class SmsMessage(
     val body: String,
     val receivedAt: String,
 )
+
+private data class SmsDisplayMeta(
+    val amountLabel: String?,
+    val primaryLabel: String,
+    val preview: String,
+    val receivedLabel: String,
+)
+
+private fun SmsMessage.displayMeta(): SmsDisplayMeta {
+    val compactBody = body.replace(Regex("\\s+"), " ").trim()
+    val merchant = extractMerchantLabel(compactBody)
+
+    return SmsDisplayMeta(
+        amountLabel = extractAmountLabel(compactBody),
+        primaryLabel = merchant ?: sender,
+        preview = cleanSmsPreview(compactBody),
+        receivedLabel = formatReceivedAtLabel(receivedAt),
+    )
+}
+
+private fun extractAmountLabel(body: String): String? {
+    val currencyFirst = Regex("\\b([A-Z]{3})\\s*([\\d,]+(?:\\.\\d{1,2})?)").find(body)
+    if (currencyFirst != null) {
+        return "${currencyFirst.groupValues[1]} ${currencyFirst.groupValues[2]}"
+    }
+
+    val nbeAmount = Regex("([\\d,]+(?:\\.\\d{1,2})?)\\s*(?:EGP|جم)").find(body)
+    return nbeAmount?.let { "EGP ${it.groupValues[1]}" }
+}
+
+private fun extractMerchantLabel(body: String): String? {
+    if (body.contains("Cashback", ignoreCase = true)) return "HSBC Cashback"
+
+    Regex("\\bat\\s+(.+?)(?:\\. Your available|$)", RegexOption.IGNORE_CASE)
+        .find(body)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.let { return it }
+
+    Regex("عند\\s+(.+?)\\s+يوم").find(body)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.let { return it }
+
+    return null
+}
+
+private fun cleanSmsPreview(body: String): String =
+    body
+        .replace(Regex("\\.?\\s*Your available (?:limit|balance) is\\s+[A-Z]{3}\\s*[\\d.,]+\\.?"), "")
+        .replace(Regex("\\s+المتاح\\s+[\\d.,]+\\s*جم.*$"), "")
+        .trim()
+
+private fun formatReceivedAtLabel(receivedAt: String): String {
+    val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    val parsed = runCatching { parser.parse(receivedAt) }.getOrNull()
+        ?: return receivedAt.take(16)
+
+    return SimpleDateFormat("MMM d, HH:mm", Locale.US).format(parsed)
+}
 
 private enum class PendingPermissionAction {
     SyncRecent,
@@ -894,6 +1177,29 @@ private fun String.statusTone(ok: Boolean): StatusTone =
         "error", "failed", "internal_error", "invalid_json", "method_not_allowed" -> StatusTone.Error
         else -> if (ok) StatusTone.Neutral else StatusTone.Error
     }
+
+private fun String.statusBannerLabel(): String {
+    val normalized = lowercase(Locale.US)
+    return when {
+        normalized.startsWith("done") -> "done"
+        normalized.contains("failed") || normalized.contains("denied") -> "error"
+        normalized.contains("syncing") -> "sync"
+        normalized.contains("loading") || normalized.contains("loaded") -> "load"
+        normalized == "ready" -> "ready"
+        else -> "status"
+    }
+}
+
+private fun String.statusBannerTone(): StatusTone {
+    val normalized = lowercase(Locale.US)
+    return when {
+        normalized.startsWith("done") -> StatusTone.Success
+        normalized.contains("failed") || normalized.contains("denied") -> StatusTone.Error
+        normalized.contains("syncing") || normalized.contains("loading") -> StatusTone.Info
+        normalized.contains("loaded") -> StatusTone.Info
+        else -> StatusTone.Neutral
+    }
+}
 
 private fun StatusTone.colors(): StatusColors =
     when (this) {
